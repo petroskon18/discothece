@@ -125,6 +125,9 @@ fun Spine(entry: ShelfEntry, onOpen: (Long) -> Unit, onNeedColor: (Long, String)
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = ink,
                     maxLines = 1,
+                    // Without this a two-word name wraps and the second word vanishes ("MICHAEL").
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     "  ${r.title}",

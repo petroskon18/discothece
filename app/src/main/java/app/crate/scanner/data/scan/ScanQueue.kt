@@ -28,7 +28,7 @@ sealed interface ScanResult {
  * the app loses nothing. Lookups (Phase 6) read from here.
  */
 @Singleton
-class ScanQueue @Inject constructor(private val dao: ScanDao) {
+class ScanQueue @Inject constructor(private val dao: ScanDao, private val scheduler: CrateScheduler) {
     private val gate = ScanGate()
     private val lock = Mutex()
     private val _events = MutableSharedFlow<ScanResult>(extraBufferCapacity = 32)
@@ -54,7 +54,7 @@ class ScanQueue @Inject constructor(private val dao: ScanDao) {
                     code = b.code, raw = b.raw, symbology = b.symbology.name,
                     scannedAt = System.currentTimeMillis(), source = source.name,
                 )
-                ScanResult.Added(row.copy(id = dao.insert(row)))
+                ScanResult.Added(row.copy(id = dao.insert(row))).also { scheduler.kick() }
             }
         }
         if (!b.checkDigitOk) L.w("Scan ${b.raw}: check digit doesn't match; kept anyway")

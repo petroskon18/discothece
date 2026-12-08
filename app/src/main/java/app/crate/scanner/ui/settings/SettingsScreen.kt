@@ -1,5 +1,6 @@
 package app.crate.scanner.ui.settings
 
+import app.crate.scanner.data.scan.SCANNER_TEST_FOLDER
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement

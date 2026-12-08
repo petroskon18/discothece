@@ -13,6 +13,7 @@ import app.crate.scanner.data.settings.AppearancePrefs
 import app.crate.scanner.data.sync.CollectionRepository
 import app.crate.scanner.data.sync.SyncState
 import app.crate.scanner.util.L
+import app.crate.scanner.data.scan.SCANNER_TEST_FOLDER
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-const val SCANNER_TEST_FOLDER = "Scanner Test"
 
 data class TokenUi(val checking: Boolean = false, val message: String? = null)
 

@@ -87,12 +87,17 @@ Legend: [ ] todo, [x] done, [~] in progress.
 - **Not yet checked: the live camera.** The camera permission is the user's to grant; then scan a few real records.
 - **Accept:** injected codes appear in the queue; the queue survives the app being killed.
 
-### Phase 6: Review + batch add + duplicates
-- [ ] Rate-limited lookups with progress ("Looking up 37 of 120…"), normalised barcode variants as fallback
-- [ ] States: ready / pick a pressing (cover, label, cat no, country, year, format) / no match → manual search or skip
-- [ ] "You already own this" flag
-- [ ] "Add all ready" to the chosen folder (default `Scanner Test`) with per-item status; works offline later
-- **Accept:** the end-to-end 20-barcode test from the brief.
+### Phase 6: Review + batch add + duplicates [x]
+- [x] Lookups run in a WorkManager job (network constraint, backoff) as soon as a code is scanned, one request at a time through the rate limiter, with progress ("Looking up 3 of 12…"). Barcode forms tried in turn: as read → GTIN-13 → without the UPC leading zero
+- [x] **(finding)** Discogs' `barcode=` search is loose (a pen's EAN "found" records; OK Computer gave 67 hits). We keep only releases whose listed barcodes equal the scanned one in canonical form. Many CDs really do share one barcode across dozens of pressings (Nevermind: 100), so lookups fetch 100 per search
+- [x] States: Ready (one match or chosen) / Choose a pressing (picker with cover, label, cat no, country, year, format; filter box; owned pressing first) / Not found → "Search Discogs" (artist, title, cat no) or Skip. Skipped can be undone
+- [x] "You already own this · <folder>": an owned pressing is held out of "Add all" until "Add another copy"; Choose rows say "You own one of these pressings"
+- [x] "Add N to Scanner Test": queued, sent by the same job (so it waits while offline and resumes after the app is killed). Each record keeps a baseline of the instance ids that existed before its first try, so a retry after a crash never adds twice. After adding, the copies are read back and mirrored into the library with their real instance ids
+- [x] Writes go only to `Scanner Test` (created on Discogs if missing)
+- Checked on the phone against the real account: 23 codes → 22 in the crate (1 repeat), 16 to choose, 2 not found, 4 single matches; chose 16 pressings (one via the filter), found 1 by manual search, skipped 3; added 19 records / 20 copies (Odelay ×2) and **force-stopped the app mid-add**. Discogs then showed exactly 20 copies in Scanner Test, 19 releases, no duplicates. Rescanning added records shows the "already own" flag
+- Not checked on the device: the offline wait (it would mean turning the phone's network off, which is a system setting)
+- Fixes found on the device: Choose rows now name the album; the "Clear added" button moved to the top bar; action buttons wrap; long artist names on spines end in "…" instead of losing words
+- **Accept:** the end-to-end 20-barcode test from the brief. ✔
 
 ### Phase 7: Library editing + outbox sync
 - [ ] Move between folders, create/rename/delete folders, custom fields, rating, remove, wantlist

@@ -5,6 +5,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 
 /** Discogs REST API. Every call goes through [RateLimitInterceptor]. Base URL: [DISCOGS_API_BASE]. */
 interface DiscogsApi {
@@ -33,6 +34,22 @@ interface DiscogsApi {
 
     @GET("users/{username}/collection/fields")
     suspend fun fields(@Path("username") username: String): FieldsResponse
+
+    /** Database search; `type=release` plus barcode / q / artist / release_title / catno filters. */
+    @GET("database/search")
+    suspend fun search(@QueryMap params: Map<String, String>): SearchPage
+
+    /** Adds one copy; Discogs answers 201 with the new instance_id. */
+    @POST("users/{username}/collection/folders/{folderId}/releases/{releaseId}")
+    suspend fun addToFolder(
+        @Path("username") username: String,
+        @Path("folderId") folderId: Long,
+        @Path("releaseId") releaseId: Long,
+    ): AddedInstanceDto
+
+    /** Every copy of one release in the user's collection (any folder). */
+    @GET("users/{username}/collection/releases/{releaseId}")
+    suspend fun copiesOf(@Path("username") username: String, @Path("releaseId") releaseId: Long): CollectionPage
 
     @GET("users/{username}/wants")
     suspend fun wantsPage(

@@ -2,46 +2,160 @@ package app.crate.scanner.ui.scan
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.crate.scanner.data.local.ScanDao
 import app.crate.scanner.data.local.ScanEntity
+import app.crate.scanner.data.local.ScanMatchEntity
+import app.crate.scanner.data.local.ScanState
+import app.crate.scanner.data.scan.CrateProcessor
+import app.crate.scanner.data.scan.CrateScheduler
+import app.crate.scanner.data.scan.CrateWork
 import app.crate.scanner.data.scan.ScanQueue
 import app.crate.scanner.data.scan.ScanResult
 import app.crate.scanner.data.scan.ScanSource
+import app.crate.scanner.util.L
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class CrateUi(val loaded: Boolean = false, val scans: List<ScanEntity> = emptyList()) {
-    val copies: Int get() = scans.sumOf { it.copies }
+data class CrateItem(
+    val scan: ScanEntity,
+    val matches: List<ScanMatchEntity>,
+    /** Folder of each copy you already own of the chosen pressing (null name = unknown folder). */
+    val ownedIn: List<String?>,
+    /** Candidate pressings you already own, for the picker. */
+    val ownedCandidates: Set<Long>,
+) {
+    val state: ScanState get() = scan.scanState
+    val chosen: ScanMatchEntity? get() = matches.firstOrNull { it.releaseId == scan.releaseId }
+    val owned: Boolean get() = ownedIn.isNotEmpty()
+    /** Goes in "Add all": ready, and not a duplicate unless the user asked for another copy. */
+    val addable: Boolean get() = state == ScanState.Ready && (!owned || scan.addOwned)
 }
 
+data class CrateUi(
+    val loaded: Boolean = false,
+    val items: List<CrateItem> = emptyList(),
+    val work: CrateWork = CrateWork.Idle,
+) {
+    fun count(s: ScanState) = items.count { it.state == s }
+    val addable: List<CrateItem> get() = items.filter { it.addable }
+    val copies: Int get() = items.sumOf { it.scan.copies }
+}
+
+data class SearchSheet(
+    val scanId: Long,
+    val loading: Boolean = false,
+    val results: List<ScanMatchEntity>? = null,
+    val error: String? = null,
+)
+
 @HiltViewModel
-class CrateViewModel @Inject constructor(private val queue: ScanQueue) : ViewModel() {
-    val ui: StateFlow<CrateUi> = queue.scans.map { CrateUi(true, it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CrateUi())
+class CrateViewModel @Inject constructor(
+    private val queue: ScanQueue,
+    private val dao: ScanDao,
+    private val processor: CrateProcessor,
+    private val scheduler: CrateScheduler,
+) : ViewModel() {
+
+    val ui: StateFlow<CrateUi> = combine(queue.scans, dao.observeMatches(), dao.observeOwned(), processor.work) { scans, matches, owned, work ->
+        val byScan = matches.groupBy { it.scanId }
+        val ownedBy = owned.groupBy({ it.releaseId }, { it.folder })
+        CrateUi(
+            loaded = true,
+            items = scans.map { s ->
+                val m = byScan[s.id].orEmpty()
+                CrateItem(
+                    scan = s,
+                    matches = m,
+                    ownedIn = s.releaseId?.let { ownedBy[it] }.orEmpty(),
+                    ownedCandidates = m.map { it.releaseId }.filter { it in ownedBy }.toSet(),
+                )
+            },
+            work = work,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CrateUi())
 
     private val _typedMessage = MutableStateFlow<String?>(null)
     val typedMessage = _typedMessage.asStateFlow()
+
+    private val _search = MutableStateFlow<SearchSheet?>(null)
+    val search = _search.asStateFlow()
+
+    init {
+        // Opening the crate is a good moment to catch up (e.g. back online).
+        scheduler.kick()
+    }
 
     fun addCopy(id: Long) { viewModelScope.launch { queue.addCopy(id) } }
     fun removeCopy(id: Long) { viewModelScope.launch { queue.removeCopy(id) } }
     fun remove(id: Long) { viewModelScope.launch { queue.remove(id) } }
     fun clear() { viewModelScope.launch { queue.clear() } }
+    fun clearAdded() { viewModelScope.launch { dao.clearAdded() } }
 
-    /** For a barcode that won't scan: type the digits printed under it. */
+    fun choose(scanId: Long, releaseId: Long) { viewModelScope.launch { dao.choose(scanId, releaseId) } }
+    fun skip(scanId: Long) { viewModelScope.launch { dao.setState(scanId, ScanState.Skipped.name) } }
+    fun addAnotherCopy(scanId: Long) { viewModelScope.launch { dao.setAddOwned(scanId, true) } }
+
+    /** Undo a skip, or try a barcode that wasn't found again. */
+    fun lookUpAgain(scanId: Long) {
+        viewModelScope.launch {
+            dao.setLookup(scanId, ScanState.Pending.name, null, 0)
+            scheduler.kick()
+        }
+    }
+
+    fun addAll() {
+        viewModelScope.launch {
+            val ids = ui.value.addable.map { it.scan.id }
+            if (ids.isEmpty()) return@launch
+            dao.queue(ids)
+            L.d("Add all: ${ids.size} queued")
+            scheduler.kick()
+        }
+    }
+
+    fun retryFailed() {
+        viewModelScope.launch { dao.requeueFailed(); scheduler.kick() }
+    }
+
     fun type(text: String, onSaved: () -> Unit) {
         viewModelScope.launch {
-            _typedMessage.value = when (val r = queue.record(text, source = ScanSource.Typed)) {
+            _typedMessage.value = when (queue.record(text, source = ScanSource.Typed)) {
                 is ScanResult.Added -> { onSaved(); null }
                 is ScanResult.AlreadyInCrate -> "Already in the crate"
                 is ScanResult.NotABarcode -> "A barcode has 8, 12 or 13 digits"
                 ScanResult.Repeat -> null
             }
+        }
+    }
+
+    fun openSearch(scanId: Long) { _search.value = SearchSheet(scanId) }
+    fun closeSearch() { _search.value = null }
+
+    fun runSearch(artist: String, title: String, catno: String) {
+        val sheet = _search.value ?: return
+        if (artist.isBlank() && title.isBlank() && catno.isBlank()) return
+        _search.value = sheet.copy(loading = true, error = null)
+        viewModelScope.launch {
+            _search.value = try {
+                sheet.copy(loading = false, results = processor.search(sheet.scanId, artist, title, catno))
+            } catch (e: Exception) {
+                L.w("Manual search failed", e)
+                sheet.copy(loading = false, error = "Couldn't reach Discogs. Try again when you're online.")
+            }
+        }
+    }
+
+    fun chooseFromSearch(match: ScanMatchEntity) {
+        viewModelScope.launch {
+            dao.chooseManual(match.scanId, match.copy(position = 0))
+            _search.value = null
         }
     }
 }

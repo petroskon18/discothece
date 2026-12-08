@@ -2,6 +2,7 @@ package app.crate.scanner.data.remote
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class IdentityDto(
@@ -146,3 +147,28 @@ data class ReleaseDto(
     val images: List<ImageDto> = emptyList(),
     val identifiers: List<IdentifierDto> = emptyList(),
 )
+
+/** One hit from `GET /database/search`. `title` is "Artist - Title"; `year` may come as text or number. */
+@Serializable
+data class SearchResultDto(
+    val id: Long,
+    val type: String = "release",
+    val title: String = "",
+    val year: JsonElement? = null,
+    val country: String? = null,
+    val format: List<String> = emptyList(),
+    val label: List<String> = emptyList(),
+    val catno: String? = null,
+    val thumb: String = "",
+    @SerialName("cover_image") val coverImage: String = "",
+    val barcode: List<String> = emptyList(),
+)
+
+@Serializable
+data class SearchPage(
+    val pagination: Pagination = Pagination(),
+    val results: List<SearchResultDto> = emptyList(),
+)
+
+@Serializable
+data class AddedInstanceDto(@SerialName("instance_id") val instanceId: Long = 0)

@@ -33,6 +33,17 @@ abstract class SyncDao {
     )
     abstract fun observeStats(): Flow<LibraryStats>
 
+    @Query("SELECT * FROM folder")
+    abstract suspend fun folders(): List<FolderEntity>
+
+    /** Mirrors the copies of one release after adding it (instance ids from Discogs). */
+    @Transaction
+    open suspend fun upsertCopies(releases: List<ReleaseEntity>, instances: List<InstanceEntity>, notes: List<NoteEntity>) {
+        upsertReleases(releases)
+        upsertInstances(instances)
+        insertNotes(notes)
+    }
+
     @Query("SELECT * FROM folder ORDER BY CASE id WHEN 0 THEN 0 WHEN 1 THEN 2 ELSE 1 END, name COLLATE NOCASE")
     abstract fun observeFolders(): Flow<List<FolderEntity>>
 
