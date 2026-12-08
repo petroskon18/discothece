@@ -63,15 +63,17 @@ Legend: [ ] todo, [x] done, [~] in progress.
 - **Accept:** the whole collection is cached on the phone; the item count matches discogs.com.
 - Checked 2026-12-08: 0 copies / 5 wants match Discogs; no re-pull after restart; Rebuild works. Paging past 100 has only been tested against the mock server, because the real collection is empty.
 
-### Phase 4: Library UI (Record shelf) [~]
-- [x] **Static preview screen** (shelf + release detail) with real data → screenshot → *waiting for the user's approval*. Built from the wantlist because the collection is empty (user's choice).
+### Phase 4: Library UI (Record shelf) [x]
+- [x] **Static preview screen** (shelf + release detail) with real data → screenshot → approved by the user. Built from the wantlist because the collection is empty (user's choice).
   - Spines: colour from the cover (Palette; neutral covers fall back to a muted swatch), height by format (12"/10"/7"/CD/cassette), width by disc count; Greek capitals drop accents; CJK spines set upright (tategaki)
   - Release page: cover with the record sliding out (off when animations are turned off), label · cat no · year · country in mono, tracklist, credits grouped by role, notes; `/releases/{id}` cached in Room for 30 days
   - In-app Appearance setting (Match phone / Light / Dark), with status bar icons following it
   - Room v2 (auto-migration): `release_detail`, `cover_color`. Covers via Coil with a separate no-auth client and a 256 MB disk cache
-- [ ] Shelf view: spines with colour taken from the cover, rotated type, folders as shelf sections with flat brass labels
-- [ ] Cover-grid toggle; search; sort/filter (artist, title, label, year, format, folder, date added)
-- [ ] Release detail: tracklist, credits, notes, custom fields; "pull from shelf" motion (respects reduce-motion)
+- [x] Shelf view: one shelf per folder (Uncategorized last) with flat brass labels; spines with cover colour and rotated type
+- [x] Cover-grid toggle; search (artist, title, label, cat no; accent- and case-insensitive); sort (artist, title, label, year, date added; natural order); filter sheet (folder, format, decade) with counts; Collection / Wantlist tabs; pull-to-refresh; empty and no-match states
+- [x] Release detail: "Your copy / Your N copies" per instance (folder, rating, date added, custom fields), "On your wantlist", tracklist, credits, notes
+- [x] Debug-only `SEED_LOCAL` / `CLEAR_LOCAL` broadcasts add or remove local test copies of the wantlist releases (never written to Discogs), so shelves and multi-copy views can be checked while the real collection is empty. Not in release builds.
+- Untested on device: paging past 100 records (covered by a mock-server test only); saving a token through Settings.
 - **Accept:** browse/search/filter the whole collection on the phone; the user approves the look.
 
 ### Phase 5: Scanner + queue

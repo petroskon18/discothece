@@ -1,4 +1,4 @@
-package app.crate.scanner.ui.shelf
+package app.crate.scanner.ui.library
 
 import app.crate.scanner.data.local.FormatRef
 

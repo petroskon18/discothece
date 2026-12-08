@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: lets adb drive test fixtures. Never in release. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name="app.crate.scanner.debug.DebugReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver"
+            xmlns:tools="http://schemas.android.com/tools">
+            <intent-filter>
+                <action android:name="app.crate.scanner.debug.SEED_LOCAL" />
+                <action android:name="app.crate.scanner.debug.CLEAR_LOCAL" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

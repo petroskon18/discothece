@@ -1,4 +1,4 @@
-package app.crate.scanner.ui.shelf
+package app.crate.scanner.ui.library
 
 import java.text.Normalizer
 

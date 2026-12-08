@@ -1,10 +1,10 @@
 package app.crate.scanner.ui
 
 import app.crate.scanner.data.local.FormatRef
-import app.crate.scanner.ui.shelf.isMostlyCjk
-import app.crate.scanner.ui.shelf.spineSpec
-import app.crate.scanner.ui.shelf.spineUppercase
-import app.crate.scanner.ui.shelf.toVerticalLines
+import app.crate.scanner.ui.library.isMostlyCjk
+import app.crate.scanner.ui.library.spineSpec
+import app.crate.scanner.ui.library.spineUppercase
+import app.crate.scanner.ui.library.toVerticalLines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
