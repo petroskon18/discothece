@@ -97,6 +97,7 @@ Legend: [ ] todo, [x] done, [~] in progress.
 - Checked on the phone against the real account: 23 codes → 22 in the crate (1 repeat), 16 to choose, 2 not found, 4 single matches; chose 16 pressings (one via the filter), found 1 by manual search, skipped 3; added 19 records / 20 copies (Odelay ×2) and **force-stopped the app mid-add**. Discogs then showed exactly 20 copies in Scanner Test, 19 releases, no duplicates. Rescanning added records shows the "already own" flag
 - Not checked on the device: the offline wait (it would mean turning the phone's network off, which is a system setting)
 - Fixes found on the device: Choose rows now name the album; the "Clear added" button moved to the top bar; action buttons wrap; long artist names on spines end in "…" instead of losing words
+- **Test data on Discogs (user's decision, 2026-12-08):** the 20 test copies stay in `Scanner Test` as material for Phase 7. Removing them later is a delete, so ask first.
 - **Accept:** the end-to-end 20-barcode test from the brief. ✔
 
 ### Phase 7: Library editing + outbox sync
