@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Crate" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <color name="paper">#F4EFE6</color>
+    <color name="ink">#2A2420</color>
+    <color name="oxblood">#7A2E2A</color>
+</resources>

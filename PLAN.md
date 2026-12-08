@@ -1,0 +1,108 @@
+# PLAN — Discogs batch scanner (Plan C + Direction 1 "Record shelf")
+
+Chosen 2026-12-08: **Plan C** (full library, offline-first, plus no-barcode photo recognition) and **Design direction 1, "Record shelf"**.
+Brief: `CLAUDE.md`. Every write to Discogs goes to the `Scanner Test` folder until the user says otherwise.
+
+## Decisions and assumptions
+
+- Package / applicationId: `app.crate.scanner` (debug: `app.crate.scanner.debug`). App name "Crate".
+- Toolchain: JDK 21 (Homebrew `openjdk@21`), Android SDK at `/opt/homebrew/share/android-commandlinetools`, Gradle wrapper 9.x.
+  Use `scripts/env.sh` to set `JAVA_HOME` / `ANDROID_HOME` before running Gradle.
+- compileSdk **37.2** (core-ktx 1.19 requires it), targetSdk **37**, minSdk 26.
+- Versions: AGP 9.5.3, Kotlin 2.4.21 (Hilt 2.61 can't read 2.5 metadata yet), KSP 2.3.15, Compose BOM 2026.12.00, Hilt 2.61, Room 2.8.5, CameraX 1.7.0, ML Kit barcode 17.3.0 / text-recognition 16.0.1, Retrofit 3.0.0, OkHttp 5.5.1, kotlinx.serialization 1.13.0, Coil 3.7.0, WorkManager 2.12.0, DataStore 1.3.0, Tink 1.24.0.
+- Test device: Pixel 9 over USB. Don't change the phone's system settings (dark mode included). Check light/dark inside the app.
+- Development auth: personal token in `local.properties` (`discogs.token=…`, git-ignored), passed in through `BuildConfig` in debug builds only.
+- Folder rename param is not in the docs. We assume `name` (same as create) and check it against the live API.
+
+## Discogs API — checked against live docs on 2026-12-08
+
+Differences from the brief are marked **(diff)**.
+
+- **(diff)** *Every* request must be authenticated, not just search. The limit is 60 req/min on a moving 60 s window, with headers `X-Discogs-Ratelimit`, `-Used`, `-Remaining`. On a 429, wait for the window to reset.
+- A unique User-Agent is required. Without one you can get an empty response.
+- Token header: `Authorization: Discogs token=<TOKEN>` (confirmed).
+- OAuth 1.0a: `GET api.discogs.com/oauth/request_token` → `www.discogs.com/oauth/authorize?oauth_token=…` → `POST api.discogs.com/oauth/access_token`.
+  **(diff/detail)** PLAINTEXT signature is recommended (`consumer_secret&token_secret`). Bodies are form-encoded. `oauth_callback` sent with the request token is the *only* callback used, so a custom app scheme works. Request tokens expire after 15 min. Access tokens don't expire. 401/400 errors come back as plain-text bodies.
+- **(diff)** Images: signed URLs on `i.discogs.com`. Fetching them needs **no** auth. Never change the URL.
+- Search: `barcode`, `q`, `type`, `title`, `release_title`, `artist`, `label`, `catno`, `format`, `country`, `year`, `track`… all confirmed. Only the first 10,000 results can be fetched.
+- Folders: folder 0 "All" can't take additions. Folders 0 and 1 can't be renamed. Only empty folders can be deleted.
+- Collection items by folder: `per_page` ≤ 100, `sort` ∈ label, artist, title, catno, format, rating, added, year. Items carry `instance_id`, `folder_id`, `rating`, `basic_information` (cover_image, thumb, formats, labels, artists, genres, styles, year), `notes[{field_id,value}]`, and `date_added`.
+- Add returns 201 with `instance_id`. Move/rate: POST to the instance URL (body `folder_id`, `rating`) returns 204. DELETE on the same URL removes it.
+- **(diff)** Custom fields can't be created through the API, only listed and edited. Dropdown values must match the field's options.
+- Wantlist: PUT `/users/{u}/wants/{id}` (`notes`, `rating` 0–5) → 201; DELETE; GET is paginated `wants[]`.
+- Release: `GET /releases/{id}` (optional `curr_abbr`). Collection value: `GET /users/{u}/collection/value`.
+
+## Phases
+
+Legend: [ ] todo, [x] done, [~] in progress.
+
+### Phase 1: Setup + adb loop [x]
+- [x] Toolchain check (JDK 21, SDK 36/37.2, build-tools, adb)
+- [x] Repo, CLAUDE.md, PLAN.md, git
+- [x] Discogs docs checked (above)
+- [x] Gradle project: version catalog, Compose, Hilt, debug/release build types, `BuildConfig` token
+- [x] Theme tokens (paper/charcoal, oxblood accent, Fraunces / Inter / IBM Plex Mono)
+- [x] Placeholder home screen
+- [x] `adb devices` shows the phone. App installs, launches, and a screenshot is checked
+- **Accept:** `./gradlew :app:installDebug` installs the app on the phone; a screenshot shows the themed placeholder.
+
+### Phase 2: Discogs client, rate limiter, token auth
+- [ ] Retrofit/OkHttp/kotlinx.serialization client; one interceptor for auth + User-Agent
+- [ ] Rate limiter (token bucket ≤ 60/min, adjusted from headers, backoff on 429); unit tests
+- [ ] Token auth: debug BuildConfig token, or paste one in Settings; encrypted storage (Tink + Keystore)
+- [ ] `/oauth/identity` → username shown in the app
+- [ ] Find or create the `Scanner Test` folder (read-only check; create only after the user says OK)
+- **Accept:** the app shows "Signed in as <user>" on the phone; limiter tests pass.
+
+### Phase 3: Room mirror + full collection pull
+- [ ] Entities: release, instance, folder, custom field, note value, want, sync state
+- [ ] Full pull of folder 0 (paged, 100/page, with progress) plus folders, fields and wants
+- [ ] Unit tests for the merge logic
+- **Accept:** the whole collection is cached on the phone; the item count matches discogs.com.
+
+### Phase 4: Library UI (Record shelf)
+- [ ] **Static preview screen** (shelf + release detail) with real data → screenshot → user approves
+- [ ] Shelf view: spines with colour taken from the cover, rotated type, folders as shelf sections with flat brass labels
+- [ ] Cover-grid toggle; search; sort/filter (artist, title, label, year, format, folder, date added)
+- [ ] Release detail: tracklist, credits, notes, custom fields; "pull from shelf" motion (respects reduce-motion)
+- **Accept:** browse/search/filter the whole collection on the phone; the user approves the look.
+
+### Phase 5: Scanner + queue
+- [ ] CameraX + ML Kit (EAN-13/8, UPC-A/E), continuous scanning, torch, close-range focus
+- [ ] Haptic + sound; same code within a few seconds is ignored; "+1 copy" action
+- [ ] Room-backed scan queue (saved the moment a code is read); "12 in the crate" counter
+- [ ] Barcode normaliser (UPC-A ↔ EAN-13, strip spaces/dashes) + tests
+- [ ] Debug-only `DEBUG_SCAN` broadcast receiver
+- **Accept:** injected codes appear in the queue; the queue survives the app being killed.
+
+### Phase 6: Review + batch add + duplicates
+- [ ] Rate-limited lookups with progress ("Looking up 37 of 120…"), normalised barcode variants as fallback
+- [ ] States: ready / pick a pressing (cover, label, cat no, country, year, format) / no match → manual search or skip
+- [ ] "You already own this" flag
+- [ ] "Add all ready" to the chosen folder (default `Scanner Test`) with per-item status; works offline later
+- **Accept:** the end-to-end 20-barcode test from the brief.
+
+### Phase 7: Library editing + outbox sync
+- [ ] Move between folders, create/rename/delete folders, custom fields, rating, remove, wantlist
+- [ ] Outbox (pending marker in the UI) sent by WorkManager; pull → replay → reconcile; drop changes whose target is gone and tell the user
+- [ ] Background refresh, pull-to-refresh, "Rebuild library from Discogs"
+- **Accept:** edits made offline sync once back online; conflict cases are covered by unit tests.
+
+### Phase 8: OAuth login
+- [ ] User registers a Discogs app (consumer key/secret in `local.properties`)
+- [ ] Custom Tabs flow, `crate-scanner://oauth` callback, PLAINTEXT signing, tokens in encrypted storage
+- **Accept:** the user signs in on the phone themselves; the token fallback still works.
+
+### Phase 9: Polish, design pass, tests
+- [ ] Dark mode, contrast, touch targets, reduce motion, empty/error states
+- [ ] Compose UI tests for the scan queue
+- **Accept:** design review on the phone; all tests pass.
+
+### Phase 10: Photo capture + text recognition
+- [ ] Photo mode (centre label / back of sleeve); ML Kit Text Recognition on the device
+
+### Phase 11: Query building + match ranking
+- [ ] Pull out the cat no / label / matrix text; build searches; rank the candidates
+
+### Phase 12: Confirm flow in the review queue
+- [ ] Photo items join the review queue; the user always confirms the match
