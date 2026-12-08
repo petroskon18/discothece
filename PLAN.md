@@ -92,7 +92,7 @@ Legend: [ ] todo, [x] done, [~] in progress.
 - **Accept:** edits made offline sync once back online; conflict cases are covered by unit tests.
 
 ### Phase 8: OAuth login
-- [ ] User registers a Discogs app (consumer key/secret in `local.properties`)
+- [x] User registered the Discogs app "Crate Scanner" (callback `crate-scanner://oauth`). Key/secret go in `local.properties` (`discogs.consumerKey`, `discogs.consumerSecret`) → `BuildConfig`
 - [ ] Custom Tabs flow, `crate-scanner://oauth` callback, PLAINTEXT signing, tokens in encrypted storage
 - **Accept:** the user signs in on the phone themselves; the token fallback still works.
 

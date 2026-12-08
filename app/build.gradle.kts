@@ -28,6 +28,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "USER_AGENT", "\"CrateScanner/0.1 (personal Android collection app)\"")
         buildConfigField("String", "DEV_TOKEN", "\"\"")
+        // OAuth consumer credentials for the registered Discogs app; kept in git-ignored local.properties.
+        buildConfigField("String", "DISCOGS_CONSUMER_KEY", "\"${localProps.getProperty("discogs.consumerKey", "")}\"")
+        buildConfigField("String", "DISCOGS_CONSUMER_SECRET", "\"${localProps.getProperty("discogs.consumerSecret", "")}\"")
+        buildConfigField("String", "OAUTH_CALLBACK", "\"crate-scanner://oauth\"")
     }
 
     buildTypes {
