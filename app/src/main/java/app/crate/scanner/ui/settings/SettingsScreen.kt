@@ -2,6 +2,15 @@ package app.crate.scanner.ui.settings
 
 import app.crate.scanner.data.scan.SCANNER_TEST_FOLDER
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import app.crate.scanner.data.local.FolderEntity
+import app.crate.scanner.data.outbox.isTestFolder
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,12 +35,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -65,6 +79,10 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
     val token by vm.token.collectAsStateWithLifecycle()
     val creating by vm.creatingFolder.collectAsStateWithLifecycle()
     val appearance by vm.appearance.collectAsStateWithLifecycle()
+    val outboxCounts by vm.outboxCounts.collectAsStateWithLifecycle()
+    val testOnly by vm.testOnly.collectAsStateWithLifecycle()
+    val folderMessage by vm.folderMessage.collectAsStateWithLifecycle()
+    val folderBusy by vm.folderBusy.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
     val shelf = LocalShelfColors.current
     val n = NumberFormat.getIntegerInstance()
@@ -138,20 +156,27 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
         TextButton(onClick = vm::rebuild, enabled = sync !is SyncState.Running && auth is AuthState.SignedIn, modifier = Modifier.heightIn(min = 48.dp)) {
             Text("Rebuild library from Discogs")
         }
+        if (outboxCounts.pending > 0) Muted("${outboxCounts.pending} ${if (outboxCounts.pending == 1) "change" else "changes"} waiting to sync. They're sent when there's a connection.")
+        if (outboxCounts.failed > 0) {
+            Muted("${outboxCounts.failed} ${if (outboxCounts.failed == 1) "change was" else "changes were"} refused by Discogs. Open the record to see why.")
+            TextButton(onClick = vm::retrySync, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try them again") }
+        }
 
         // --- Folders ---
         if (folders.isNotEmpty()) {
             SectionTitle("Folders")
             folders.forEach { f ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (f.name == SCANNER_TEST_FOLDER) BrassLabel(f.name)
-                    else Text(f.name, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground)
-                    Spacer(Modifier.weight(1f))
-                    Text(f.count.toString(), style = CatalogueStyle, color = colors.onSurfaceVariant)
-                }
+                FolderRow(f, editable = f.id != 0L && f.id != 1L, busy = folderBusy, onRename = { vm.renameFolder(f.id, it) }, onDelete = { vm.deleteFolder(f.id) })
                 HorizontalDivider(color = shelf.rule)
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
+            var naming by rememberSaveable { mutableStateOf(false) }
+            TextButton(onClick = { naming = true }, enabled = !folderBusy && auth is AuthState.SignedIn, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (folderBusy) "Working…" else "New folder")
+            }
+            if (naming) NameDialog("New folder", if (testOnly) "$SCANNER_TEST_FOLDER " else "", onDismiss = { naming = false }) { naming = false; vm.createFolder(it) }
+            folderMessage?.let { Muted(it) }
+            Spacer(Modifier.height(8.dp))
             if (folders.none { it.name == SCANNER_TEST_FOLDER }) {
                 Muted("New records go into a folder called “$SCANNER_TEST_FOLDER” until you choose otherwise. It doesn't exist yet.")
                 Spacer(Modifier.height(8.dp))
@@ -161,6 +186,36 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             } else {
                 Muted("New records go into “$SCANNER_TEST_FOLDER” for now.")
             }
+        }
+
+        // --- Test mode (brief 0.5) ---
+        SectionTitle("Test mode")
+        var confirmOff by rememberSaveable { mutableStateOf(false) }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                .toggleable(value = testOnly, role = Role.Switch) { on -> if (on) vm.setTestOnly(true) else confirmOff = true },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Only change “$SCANNER_TEST_FOLDER” folders", style = MaterialTheme.typography.bodyLarge, color = colors.onBackground)
+                Text(
+                    if (testOnly) "Edits, moves, removals and folder changes are limited to folders named “$SCANNER_TEST_FOLDER…”. The rest of your collection is read-only here."
+                    else "Off: edits can reach every folder in your Discogs collection.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Switch(checked = testOnly, onCheckedChange = null)
+        }
+        if (confirmOff) {
+            AlertDialog(
+                onDismissRequest = { confirmOff = false },
+                title = { Text("Turn off test mode?") },
+                text = { Text("The app will then be able to move, edit and remove any record in your real Discogs collection, and rename or delete any folder.") },
+                confirmButton = { TextButton(onClick = { confirmOff = false; vm.setTestOnly(false) }) { Text("Turn off") } },
+                dismissButton = { TextButton(onClick = { confirmOff = false }) { Text("Keep it on") } },
+            )
         }
 
         // --- Token ---
@@ -221,6 +276,69 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
         )
         Spacer(Modifier.height(24.dp))
     }
+}
+
+/** A folder; tap it for Rename / Delete (Discogs' own "All" and "Uncategorized" can't be changed). */
+@Composable
+private fun FolderRow(f: FolderEntity, editable: Boolean, busy: Boolean, onRename: (String) -> Unit, onDelete: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .then(if (editable && !busy) Modifier.clickable(onClickLabel = "Rename or delete") { menu = true } else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isTestFolder(f.name)) BrassLabel(f.name)
+            else Text(f.name, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground)
+            Spacer(Modifier.weight(1f))
+            Text(f.count.toString(), style = CatalogueStyle, color = colors.onSurfaceVariant)
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renaming = true })
+            DropdownMenuItem(text = { Text("Delete") }, enabled = f.count == 0, onClick = { menu = false; deleting = true })
+            if (f.count > 0) {
+                Text("Only empty folders can be deleted", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+            }
+        }
+    }
+    if (renaming) NameDialog("Rename folder", f.name, onDismiss = { renaming = false }) { renaming = false; onRename(it) }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text("Delete “${f.name}”?") },
+            text = { Text("The folder is empty. It will be deleted on Discogs.") },
+            confirmButton = { TextButton(onClick = { deleting = false; onDelete() }) { Text("Delete", color = colors.error) } },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    // Cursor at the end of the existing text, field focused, so typing continues it.
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                label = { Text("Folder name") },
+                shape = MaterialTheme.shapes.small,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(text.text) }, enabled = text.text.isNotBlank()) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable

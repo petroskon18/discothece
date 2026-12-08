@@ -41,11 +41,16 @@ class LibraryViewModel @Inject constructor(
     private val saved: SavedStateHandle,
     dao: LibraryDao,
     private val collection: CollectionRepository,
+    private val outbox: app.crate.scanner.data.outbox.OutboxRepository,
     private val colors: CoverColors,
     scanQueue: app.crate.scanner.data.scan.ScanQueue,
 ) : ViewModel() {
     /** Barcodes scanned but not yet added; shown on the library's bottom bar. */
     val crateCount: StateFlow<Int> = scanQueue.count.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val outboxCounts = outbox.counts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), app.crate.scanner.data.local.OutboxCounts(0, 0))
+    val notices = outbox.notices.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    fun dismissNotice(id: Long) = viewModelScope.launch { outbox.dismissNotice(id) }
 
     private val scope = saved.getStateFlow("scope", Scope.Collection)
     private val view = saved.getStateFlow("view", ViewMode.Shelf)

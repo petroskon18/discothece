@@ -67,6 +67,16 @@ interface LibraryDao {
     )
     fun observeCopyNotes(id: Long): Flow<List<CopyNoteRow>>
 
+    /** Every custom-field value on the copies of one release, empty ones included (for editing). */
+    @Query(
+        """SELECT n.* FROM instance_note n JOIN instance i ON i.instanceId = n.instanceId
+           WHERE i.releaseId = :id""",
+    )
+    fun observeNotes(id: Long): Flow<List<NoteEntity>>
+
+    @Query("SELECT * FROM field ORDER BY position")
+    fun observeFields(): Flow<List<FieldEntity>>
+
     @Query("SELECT * FROM want WHERE releaseId = :id")
     fun observeWant(id: Long): Flow<WantEntity?>
 

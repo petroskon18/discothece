@@ -47,13 +47,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.crate.scanner.data.local.CopyNoteRow
-import app.crate.scanner.data.local.CopyRow
 import app.crate.scanner.data.local.ReleaseEntity
-import app.crate.scanner.data.local.WantEntity
-import app.crate.scanner.ui.library.BrassLabel
-import java.text.DateFormat
-import java.util.Date
 import app.crate.scanner.data.remote.ReleaseDto
 import app.crate.scanner.data.sync.displayArtist
 import app.crate.scanner.data.sync.formatSummary
@@ -71,8 +65,26 @@ fun ReleaseScreen(onBack: () -> Unit, vm: ReleaseViewModel = hiltViewModel()) {
     val detail by vm.detail.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     val copies by vm.copies.collectAsStateWithLifecycle()
-    val copyNotes by vm.copyNotes.collectAsStateWithLifecycle()
     val want by vm.want.collectAsStateWithLifecycle()
+    val notes by vm.notes.collectAsStateWithLifecycle()
+    val fields by vm.fields.collectAsStateWithLifecycle()
+    val folders by vm.folders.collectAsStateWithLifecycle()
+    val edits by vm.copyEdits.collectAsStateWithLifecycle()
+    val wantEdit by vm.wantEdit.collectAsStateWithLifecycle()
+    val testOnly by vm.testOnly.collectAsStateWithLifecycle()
+    val message by vm.message.collectAsStateWithLifecycle()
+    val actions = remember(vm) {
+        object : OwnershipActions {
+            override fun move(instanceId: Long, folderId: Long) { vm.move(instanceId, folderId) }
+            override fun rate(rating: Int) { vm.rate(rating) }
+            override fun setField(instanceId: Long, fieldId: Long, value: String) { vm.setField(instanceId, fieldId, value) }
+            override fun remove(instanceId: Long) { vm.remove(instanceId) }
+            override fun setWanted(want: Boolean) { vm.setWanted(want) }
+            override fun retry() { vm.retrySync() }
+            override fun discard(instanceId: Long?) { vm.discard(instanceId) }
+            override fun dismissMessage() = vm.dismissMessage()
+        }
+    }
     val colors = MaterialTheme.colorScheme
     val r = item?.release
 
@@ -91,7 +103,7 @@ fun ReleaseScreen(onBack: () -> Unit, vm: ReleaseViewModel = hiltViewModel()) {
         Column(Modifier.padding(horizontal = 24.dp)) {
             Header(r, detail)
             Spacer(Modifier.height(28.dp))
-            Ownership(copies, copyNotes, want)
+            Ownership(OwnershipState(r.title, copies, notes, fields, folders, edits, want, wantEdit, testOnly, message), actions)
             val d = detail
             when {
                 d != null -> Body(d)
@@ -254,55 +266,3 @@ private fun groupCredits(d: ReleaseDto): List<Pair<String, String>> =
     d.extraartists
         .groupBy { it.role + if (it.tracks.isNotBlank()) "  ·  ${it.tracks}" else "" }
         .map { (role, cs) -> role to cs.joinToString(", ") { stripDisambiguation(it.anv.ifBlank { it.name }) }.let { it } }
-
-/** Your copies (folder, rating, date added, custom fields) and wantlist status. Editing arrives in phase 7. */
-@Composable
-private fun Ownership(copies: List<CopyRow>, notes: List<CopyNoteRow>, want: WantEntity?) {
-    val colors = MaterialTheme.colorScheme
-    val shelf = LocalShelfColors.current
-    val df = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
-    if (copies.isNotEmpty()) {
-        Section(if (copies.size == 1) "Your copy" else "Your ${copies.size} copies")
-        copies.forEachIndexed { i, c ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BrassLabel(c.folderName ?: "Folder ${c.folderId}")
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        if (c.rating > 0) "rated ${c.rating}/5" else "not rated",
-                        style = CatalogueStyle,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-                c.dateAdded?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Text("Added ${df.format(Date(it))}", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                }
-                notes.filter { it.instanceId == c.instanceId }.forEach { n ->
-                    Row(Modifier.padding(top = 6.dp)) {
-                        Text(n.fieldName, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, modifier = Modifier.width(132.dp))
-                        Text(n.value, style = MaterialTheme.typography.bodyMedium, color = colors.onBackground)
-                    }
-                }
-            }
-            if (i < copies.lastIndex) HorizontalDivider(color = shelf.rule.copy(alpha = 0.6f))
-        }
-        Spacer(Modifier.height(32.dp))
-    }
-    if (want != null) {
-        Section("On your wantlist")
-        Text(
-            listOfNotNull(
-                want.dateAdded?.let { "Since ${df.format(Date(it))}" },
-                want.rating.takeIf { it > 0 }?.let { "rated $it/5" },
-            ).joinToString(" · ").ifBlank { "Wanted" },
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-        )
-        want.notes.takeIf { it.isNotBlank() }?.let {
-            Spacer(Modifier.height(4.dp))
-            Text(it, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground)
-        }
-        Spacer(Modifier.height(32.dp))
-    }
-}

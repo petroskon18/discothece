@@ -9,6 +9,7 @@ import androidx.room.Room
 import app.crate.scanner.data.auth.CredentialHolder
 import app.crate.scanner.data.local.CrateDatabase
 import app.crate.scanner.data.local.LibraryDao
+import app.crate.scanner.data.local.OutboxDao
 import app.crate.scanner.data.local.ScanDao
 import app.crate.scanner.data.local.SyncDao
 import app.crate.scanner.data.remote.DISCOGS_API_BASE
@@ -91,6 +92,9 @@ object AppModule {
 
     @Provides
     fun scanDao(db: CrateDatabase): ScanDao = db.scanDao()
+
+    @Provides
+    fun outboxDao(db: CrateDatabase): OutboxDao = db.outboxDao()
 
     /**
      * Covers: signed i.discogs.com URLs that need no credentials (Discogs docs, Images). They are

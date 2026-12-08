@@ -13,4 +13,6 @@ class Converters {
     @TypeConverter fun toLabels(v: String): List<LabelRef> = converterJson.decodeFromString(v)
     @TypeConverter fun fromFormats(v: List<FormatRef>): String = converterJson.encodeToString(v)
     @TypeConverter fun toFormats(v: String): List<FormatRef> = converterJson.decodeFromString(v)
+    @TypeConverter fun fromFieldValues(v: Map<Long, String>): String = converterJson.encodeToString(v)
+    @TypeConverter fun toFieldValues(v: String): Map<Long, String> = converterJson.decodeFromString(v)
 }

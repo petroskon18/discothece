@@ -101,10 +101,21 @@ Legend: [ ] todo, [x] done, [~] in progress.
 - **Accept:** the end-to-end 20-barcode test from the brief. ✔
 
 ### Phase 7: Library editing + outbox sync
-- [ ] Move between folders, create/rename/delete folders, custom fields, rating, remove, wantlist
-- [ ] Outbox (pending marker in the UI) sent by WorkManager; pull → replay → reconcile; drop changes whose target is gone and tell the user
-- [ ] Background refresh, pull-to-refresh, "Rebuild library from Discogs"
-- **Accept:** edits made offline sync once back online; conflict cases are covered by unit tests.
+- [x] Move between folders, create/rename/delete folders, custom fields, rating, remove, wantlist
+- [x] Outbox (pending marker in the UI) sent by WorkManager; pull → replay → reconcile; drop changes whose target is gone and tell the user
+- [x] Background refresh, pull-to-refresh, "Rebuild library from Discogs"
+- **Design:** the outbox holds the *state the user wants* per copy (`copy_edit`: target folder, rating, field values, remove) and per want (`want_edit`), not a list of steps. Edits to one copy fold into one row, so order can't go wrong and nothing is sent twice. Each row remembers the folder the copy is in on Discogs (`remoteFolderId`, used in every instance URL) and is updated after each confirmed request, so a send interrupted halfway resumes correctly. Edits apply to the local mirror at once. Rules live in `OutboxLogic` (pure, unit-tested).
+- **Sending:** `OutboxSender` via WorkManager (`outbox`, needs a connection, exponential backoff from 30 s). 404 → the copy is gone: drop the change, add a notice, re-pull. 401/408/429/5xx/offline → retry later. Other 4xx (e.g. 422 for a value that isn't a dropdown option) → kept with the error; the record page offers "Try again" / "Undo my change".
+- **Refresh:** a full pull (pull-to-refresh, Settings → Rebuild, first sign-in, a 12-hourly background job on Wi-Fi) reads Discogs, replaces the mirror, then replays still-pending rows on top with each copy's real folder from Discogs, dropping rows whose copy was removed on Discogs (with a notice in the library). A shared `SyncLock` keeps a pull from interleaving with a send or a crate add.
+- **Test mode (brief 0.5):** Settings → "Only change “Scanner Test” folders", on by default. While on, edits, moves, removals, wantlist changes and folder create/rename/delete are limited to folders whose name starts with "Scanner Test" (wantlist: releases with a copy there). Turning it off asks for confirmation.
+- **Simplification (noted for the user):** folder create/rename/delete go straight to Discogs and need a connection, rather than through the outbox (they need Discogs' answer: new folder ids, "folder not empty").
+- **Finding:** Discogs keeps **one rating per release**, shared by all copies (rating one Odelay copy changed both). The record page shows one rating; it's sent through the first copy and mirrored to all copies locally.
+- **Finding:** the plain `GET /users/{u}/wants` list lagged a just-added want for a few minutes while `GET /wants/{id}` and a sorted list were current. The wantlist pull now asks for `sort=added`.
+- **Debug:** `adb shell am broadcast -a app.crate.scanner.debug.OFFLINE -p app.crate.scanner.debug --ez on true|false` makes Discogs calls fail like a lost connection (debug builds only), so offline behaviour can be tested without touching the phone's network settings.
+- **Checked on the phone (2026-12-08), with the user's approval for each write:** rating, media/sleeve condition and notes sent and confirmed; offline edits (rating, sleeve, wantlist add) showed "waiting to sync", survived the app being killed, and synced on relaunch; created "Scanner Test B", moved a copy in, renamed the folder, moved the copy back while offline (sent from the right folder once online), deleted the empty folder; removed the second Odelay copy; added Odelay to the wantlist and removed it again. Discogs afterwards: `Scanner Test` 19 copies, no temp folder, wantlist back to its 5 releases. A non-test folder name was refused by test mode with no request sent.
+- **Known limits:** a new edit made while the outbox is waiting out a retry backoff waits for that backoff (≤ a few minutes). Folder counts in Settings are adjusted locally for moves and corrected by the next pull.
+- **Leftover test data:** OK Computer (Scanner Test) got rating 3 and media condition "Near Mint" from an API format probe; the remaining Odelay copy has rating 3 and sleeve "Generic". All inside `Scanner Test`.
+- **Accept:** edits made offline sync once back online ✔ (on the phone, simulated offline + app kill); conflict cases covered by unit tests ✔ (`OutboxLogicTest`, 19 tests: merging, in-flight edits, moves back home, remove after move, replay after pull, gone copies, error classes). 75 unit tests pass.
 
 ### Phase 8: OAuth login
 - [x] User registered the Discogs app "Crate Scanner" (callback `crate-scanner://oauth`). Key/secret go in `local.properties` (`discogs.consumerKey`, `discogs.consumerSecret`) → `BuildConfig`

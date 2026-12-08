@@ -65,6 +65,8 @@ fun LibraryScreen(
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val crateCount by vm.crateCount.collectAsStateWithLifecycle()
+    val outboxCounts by vm.outboxCounts.collectAsStateWithLifecycle()
+    val notices by vm.notices.collectAsStateWithLifecycle()
     var filtersOpen by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
 
@@ -73,6 +75,7 @@ fun LibraryScreen(
         ScopeAndView(ui, vm::setScope, vm::setView)
         SearchField(ui.query.text, vm::setText)
         Controls(ui, vm::setSort, onOpenFilters = { filtersOpen = true }, onClear = vm::clearFilters)
+        SyncStrip(outboxCounts, notices, vm::dismissNotice)
 
         PullToRefreshBox(
             isRefreshing = ui.sync is SyncState.Running,
@@ -123,6 +126,27 @@ fun LibraryScreen(
     }
 
     if (filtersOpen) FilterSheet(ui, vm, onDismiss = { filtersOpen = false })
+}
+
+/** Edits not yet confirmed by Discogs, and notices about changes that had to be dropped (brief 5.4). */
+@Composable
+private fun SyncStrip(counts: app.crate.scanner.data.local.OutboxCounts, notices: List<app.crate.scanner.data.local.NoticeEntity>, onDismiss: (Long) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.padding(horizontal = 24.dp)) {
+        notices.take(3).forEach { n ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(n.text, style = MaterialTheme.typography.bodyMedium, color = colors.error, modifier = Modifier.weight(1f))
+                TextButton(onClick = { onDismiss(n.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("OK") }
+            }
+        }
+        val parts = listOfNotNull(
+            counts.pending.takeIf { it > 0 }?.let { "$it ${if (it == 1) "change" else "changes"} waiting to sync" },
+            counts.failed.takeIf { it > 0 }?.let { "$it refused by Discogs" },
+        )
+        if (parts.isNotEmpty()) {
+            Text(parts.joinToString(" · "), style = CatalogueStyle, color = colors.primary, modifier = Modifier.padding(vertical = 6.dp))
+        }
+    }
 }
 
 @Composable

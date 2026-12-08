@@ -24,6 +24,13 @@ data class FoldersResponse(val folders: List<FolderDto> = emptyList())
 @Serializable
 data class FolderNameBody(val name: String)
 
+/** Move and/or rate a copy. Null fields are left out of the JSON. */
+@Serializable
+data class InstanceEditBody(@SerialName("folder_id") val folderId: Long? = null, val rating: Int? = null)
+
+@Serializable
+data class FieldValueBody(val value: String)
+
 @Serializable
 data class Pagination(
     val page: Int = 1,

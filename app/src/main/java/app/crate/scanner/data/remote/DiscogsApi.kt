@@ -1,8 +1,10 @@
 package app.crate.scanner.data.remote
 
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.QueryMap
@@ -51,11 +53,57 @@ interface DiscogsApi {
     @GET("users/{username}/collection/releases/{releaseId}")
     suspend fun copiesOf(@Path("username") username: String, @Path("releaseId") releaseId: Long): CollectionPage
 
+    /** Rename (not folders 0 and 1). */
+    @POST("users/{username}/collection/folders/{folderId}")
+    suspend fun renameFolder(@Path("username") username: String, @Path("folderId") folderId: Long, @Body body: FolderNameBody): FolderDto
+
+    /** Only empty folders can be deleted. */
+    @DELETE("users/{username}/collection/folders/{folderId}")
+    suspend fun deleteFolder(@Path("username") username: String, @Path("folderId") folderId: Long)
+
+    /** Move (body folder_id) and/or rate a copy. [folderId] in the path is the folder it's in now. */
+    @POST("users/{username}/collection/folders/{folderId}/releases/{releaseId}/instances/{instanceId}")
+    suspend fun editInstance(
+        @Path("username") username: String,
+        @Path("folderId") folderId: Long,
+        @Path("releaseId") releaseId: Long,
+        @Path("instanceId") instanceId: Long,
+        @Body body: InstanceEditBody,
+    )
+
+    @DELETE("users/{username}/collection/folders/{folderId}/releases/{releaseId}/instances/{instanceId}")
+    suspend fun deleteInstance(
+        @Path("username") username: String,
+        @Path("folderId") folderId: Long,
+        @Path("releaseId") releaseId: Long,
+        @Path("instanceId") instanceId: Long,
+    )
+
+    /** Dropdown fields only accept one of their options (422 otherwise). */
+    @POST("users/{username}/collection/folders/{folderId}/releases/{releaseId}/instances/{instanceId}/fields/{fieldId}")
+    suspend fun editField(
+        @Path("username") username: String,
+        @Path("folderId") folderId: Long,
+        @Path("releaseId") releaseId: Long,
+        @Path("instanceId") instanceId: Long,
+        @Path("fieldId") fieldId: Long,
+        @Body body: FieldValueBody,
+    )
+
+    @PUT("users/{username}/wants/{releaseId}")
+    suspend fun addWant(@Path("username") username: String, @Path("releaseId") releaseId: Long)
+
+    @DELETE("users/{username}/wants/{releaseId}")
+    suspend fun deleteWant(@Path("username") username: String, @Path("releaseId") releaseId: Long)
+
     @GET("users/{username}/wants")
     suspend fun wantsPage(
         @Path("username") username: String,
         @Query("page") page: Int,
         @Query("per_page") perPage: Int = 100,
+        // An unsorted list was seen lagging a just-added want by minutes; the sorted one was current.
+        @Query("sort") sort: String = "added",
+        @Query("sort_order") sortOrder: String = "desc",
     ): WantsPage
 }
 

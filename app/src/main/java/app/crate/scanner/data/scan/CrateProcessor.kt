@@ -9,6 +9,7 @@ import app.crate.scanner.data.local.ScanState
 import app.crate.scanner.data.local.SyncDao
 import app.crate.scanner.data.remote.DiscogsApi
 import app.crate.scanner.data.sync.CollectionRepository
+import app.crate.scanner.data.sync.SyncLock
 import app.crate.scanner.data.sync.toEntity
 import app.crate.scanner.data.sync.toInstance
 import app.crate.scanner.data.sync.toNotes
@@ -48,6 +49,7 @@ class CrateProcessor @Inject constructor(
     private val sync: SyncDao,
     private val collection: CollectionRepository,
     private val auth: AuthRepository,
+    private val syncLock: SyncLock,
 ) {
     private val lock = Mutex()
     private val _work = MutableStateFlow<CrateWork>(CrateWork.Idle)
@@ -112,7 +114,7 @@ class CrateProcessor @Inject constructor(
         queued.forEachIndexed { i, scan ->
             _work.value = CrateWork.Adding(i + 1, queued.size)
             try {
-                addOne(user, folderId, scan)
+                syncLock.mutex.withLock { addOne(user, folderId, scan) }
             } catch (e: HttpException) {
                 // A refusal for this record (404, 422…) shouldn't hold up the rest; auth and limits stop the run.
                 if (e.code() == 401 || e.code() == 429 || e.code() >= 500) throw e

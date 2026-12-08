@@ -6,6 +6,8 @@ import android.content.Intent
 import app.crate.scanner.data.local.InstanceEntity
 import app.crate.scanner.data.local.LibraryDao
 import app.crate.scanner.data.local.NoteEntity
+import app.crate.scanner.data.outbox.OutboxScheduler
+import app.crate.scanner.data.remote.SimulatedOffline
 import app.crate.scanner.data.scan.ScanQueue
 import app.crate.scanner.data.scan.ScanSource
 import app.crate.scanner.util.L
@@ -21,6 +23,10 @@ import javax.inject.Inject
  *   adb shell am broadcast -a app.crate.scanner.debug.CLEAR_LOCAL -p app.crate.scanner.debug
  *   adb shell am broadcast -a app.crate.scanner.debug.DEBUG_SCAN -p app.crate.scanner.debug --es barcodes "5099902987729,0077774600125"
  *   adb shell am broadcast -a app.crate.scanner.debug.CLEAR_CRATE -p app.crate.scanner.debug
+ *   adb shell am broadcast -a app.crate.scanner.debug.OFFLINE -p app.crate.scanner.debug --ez on true
+ *
+ * OFFLINE makes every Discogs call fail like a lost connection (without touching the phone's
+ * network settings), to check that edits wait in the outbox and go out once it's switched off.
  *
  * DEBUG_SCAN feeds codes through the same path as the camera (normaliser, repeat filter, crate),
  * one after another, so a code listed twice is dropped as a repeat just like a held sleeve.
@@ -33,6 +39,7 @@ import javax.inject.Inject
 class DebugReceiver : BroadcastReceiver() {
     @Inject lateinit var dao: LibraryDao
     @Inject lateinit var scanQueue: ScanQueue
+    @Inject lateinit var outboxScheduler: OutboxScheduler
 
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
@@ -43,6 +50,11 @@ class DebugReceiver : BroadcastReceiver() {
                     "app.crate.scanner.debug.CLEAR_LOCAL" -> clear()
                     "app.crate.scanner.debug.DEBUG_SCAN" -> scan(intent.getStringExtra("barcodes").orEmpty())
                     "app.crate.scanner.debug.CLEAR_CRATE" -> { scanQueue.clear(); L.d("CLEAR_CRATE: crate emptied") }
+                    "app.crate.scanner.debug.OFFLINE" -> {
+                        SimulatedOffline.on = intent.getBooleanExtra("on", true)
+                        L.d("OFFLINE: simulated offline ${if (SimulatedOffline.on) "on" else "off"}")
+                        if (!SimulatedOffline.on) outboxScheduler.kick()
+                    }
                 }
             } finally {
                 pending.finish()

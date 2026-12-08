@@ -6,6 +6,10 @@ import app.crate.scanner.data.auth.AuthRepository
 import app.crate.scanner.data.auth.AuthState
 import app.crate.scanner.data.local.FolderEntity
 import app.crate.scanner.data.local.LibraryStats
+import app.crate.scanner.data.local.OutboxCounts
+import app.crate.scanner.data.outbox.EditResult
+import app.crate.scanner.data.outbox.OutboxRepository
+import app.crate.scanner.data.settings.SafetyPrefs
 import app.crate.scanner.data.remote.RateLimiter
 import app.crate.scanner.data.remote.RateStatus
 import app.crate.scanner.data.settings.Appearance
@@ -31,6 +35,8 @@ class SettingsViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val collection: CollectionRepository,
     private val appearancePrefs: AppearancePrefs,
+    private val outbox: OutboxRepository,
+    private val safety: SafetyPrefs,
     limiter: RateLimiter,
 ) : ViewModel() {
     private fun <T> stateOf(f: kotlinx.coroutines.flow.Flow<T>, init: T) = f.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), init)
@@ -41,6 +47,28 @@ class SettingsViewModel @Inject constructor(
     val stats: StateFlow<LibraryStats?> = stateOf(collection.stats, null)
     val sync: StateFlow<SyncState> = collection.sync
     val rate: StateFlow<RateStatus> = limiter.status
+
+    val outboxCounts: StateFlow<OutboxCounts> = stateOf(outbox.counts, OutboxCounts(0, 0))
+    val testOnly: StateFlow<Boolean> = stateOf(safety.testOnly, true)
+
+    /** Result line under the folder list ("Couldn't reach Discogs…"); null when the last change worked. */
+    private val _folderMessage = MutableStateFlow<String?>(null)
+    val folderMessage: StateFlow<String?> = _folderMessage.asStateFlow()
+    private val _folderBusy = MutableStateFlow(false)
+    val folderBusy: StateFlow<Boolean> = _folderBusy.asStateFlow()
+
+    private fun folderOp(block: suspend () -> EditResult) = viewModelScope.launch {
+        if (_folderBusy.value) return@launch
+        _folderBusy.value = true
+        _folderMessage.value = (block() as? EditResult.Blocked)?.reason
+        _folderBusy.value = false
+    }
+
+    fun createFolder(name: String) = folderOp { outbox.createFolder(name) }
+    fun renameFolder(id: Long, name: String) = folderOp { outbox.renameFolder(id, name) }
+    fun deleteFolder(id: Long) = folderOp { outbox.deleteFolder(id) }
+    fun setTestOnly(on: Boolean) = viewModelScope.launch { safety.setTestOnly(on) }
+    fun retrySync() = viewModelScope.launch { outbox.retryFailed() }
 
     private val _token = MutableStateFlow(TokenUi())
     val token: StateFlow<TokenUi> = _token.asStateFlow()
