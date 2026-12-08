@@ -63,8 +63,12 @@ Legend: [ ] todo, [x] done, [~] in progress.
 - **Accept:** the whole collection is cached on the phone; the item count matches discogs.com.
 - Checked 2026-12-08: 0 copies / 5 wants match Discogs; no re-pull after restart; Rebuild works. Paging past 100 has only been tested against the mock server, because the real collection is empty.
 
-### Phase 4: Library UI (Record shelf)
-- [ ] **Static preview screen** (shelf + release detail) with real data → screenshot → user approves
+### Phase 4: Library UI (Record shelf) [~]
+- [x] **Static preview screen** (shelf + release detail) with real data → screenshot → *waiting for the user's approval*. Built from the wantlist because the collection is empty (user's choice).
+  - Spines: colour from the cover (Palette; neutral covers fall back to a muted swatch), height by format (12"/10"/7"/CD/cassette), width by disc count; Greek capitals drop accents; CJK spines set upright (tategaki)
+  - Release page: cover with the record sliding out (off when animations are turned off), label · cat no · year · country in mono, tracklist, credits grouped by role, notes; `/releases/{id}` cached in Room for 30 days
+  - In-app Appearance setting (Match phone / Light / Dark), with status bar icons following it
+  - Room v2 (auto-migration): `release_detail`, `cover_color`. Covers via Coil with a separate no-auth client and a 256 MB disk cache
 - [ ] Shelf view: spines with colour taken from the cover, rotated type, folders as shelf sections with flat brass labels
 - [ ] Cover-grid toggle; search; sort/filter (artist, title, label, year, format, folder, date added)
 - [ ] Release detail: tracklist, credits, notes, custom fields; "pull from shelf" motion (respects reduce-motion)

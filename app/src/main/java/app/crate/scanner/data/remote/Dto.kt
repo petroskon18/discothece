@@ -107,3 +107,42 @@ data class WantsPage(
     val pagination: Pagination = Pagination(),
     val wants: List<WantDto> = emptyList(),
 )
+
+@Serializable
+data class CreditDto(val name: String = "", val anv: String = "", val role: String = "", val tracks: String = "")
+
+@Serializable
+data class TrackDto(
+    val position: String = "",
+    @SerialName("type_") val type: String = "track",
+    val title: String = "",
+    val duration: String = "",
+    val artists: List<ArtistDto> = emptyList(),
+    val extraartists: List<CreditDto> = emptyList(),
+)
+
+@Serializable
+data class ImageDto(val type: String = "", val uri: String = "", val uri150: String = "", val width: Int = 0, val height: Int = 0)
+
+@Serializable
+data class IdentifierDto(val type: String = "", val value: String = "", val description: String? = null)
+
+/** `GET /releases/{id}`: only the fields the app shows. */
+@Serializable
+data class ReleaseDto(
+    val id: Long,
+    val title: String = "",
+    val year: Int = 0,
+    val country: String? = null,
+    val released: String? = null,
+    val notes: String? = null,
+    val artists: List<ArtistDto> = emptyList(),
+    val labels: List<LabelDto> = emptyList(),
+    val formats: List<FormatDto> = emptyList(),
+    val genres: List<String> = emptyList(),
+    val styles: List<String> = emptyList(),
+    val tracklist: List<TrackDto> = emptyList(),
+    val extraartists: List<CreditDto> = emptyList(),
+    val images: List<ImageDto> = emptyList(),
+    val identifiers: List<IdentifierDto> = emptyList(),
+)

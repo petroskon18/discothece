@@ -31,11 +31,18 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.crate.scanner.data.auth.AuthState
 import app.crate.scanner.data.auth.CredentialSource
+import app.crate.scanner.data.settings.Appearance
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val auth by vm.authState.collectAsStateWithLifecycle()
+    val appearance by vm.appearance.collectAsStateWithLifecycle()
     var token by rememberSaveable { mutableStateOf("") }
     val colors = MaterialTheme.colorScheme
 
@@ -80,6 +87,24 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
         ui.message?.let {
             Spacer(Modifier.height(12.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
+
+        Spacer(Modifier.height(36.dp))
+        Text("Appearance", style = MaterialTheme.typography.titleLarge, color = colors.onBackground)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Appearance.entries.forEach { a ->
+                val selected = a == appearance
+                Column(Modifier.heightIn(min = 48.dp).clickable(role = Role.RadioButton) { vm.setAppearance(a) }, verticalArrangement = Arrangement.Center) {
+                    Text(
+                        when (a) { Appearance.System -> "Match phone"; Appearance.Light -> "Light"; Appearance.Dark -> "Dark" },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (selected) colors.onBackground else colors.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.width(24.dp).height(2.dp).background(if (selected) colors.primary else Color.Transparent))
+                }
+            }
         }
     }
 }

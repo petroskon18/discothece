@@ -28,6 +28,9 @@ interface DiscogsApi {
         @Query("sort_order") sortOrder: String = "desc",
     ): CollectionPage
 
+    @GET("releases/{id}")
+    suspend fun release(@Path("id") id: Long): ReleaseDto
+
     @GET("users/{username}/collection/fields")
     suspend fun fields(@Path("username") username: String): FieldsResponse
 

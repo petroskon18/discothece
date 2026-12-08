@@ -42,15 +42,16 @@ import app.crate.scanner.ui.theme.CatalogueStyle
 import app.crate.scanner.ui.theme.LocalShelfColors
 
 @Composable
-fun HomeScreen(onOpenSettings: () -> Unit, vm: HomeViewModel = hiltViewModel()) {
+fun HomeScreen(onOpenSettings: () -> Unit, onOpenShelf: () -> Unit, vm: HomeViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    HomeContent(ui, onOpenSettings, vm::retry, vm::createScannerTestFolder, vm::rebuild)
+    HomeContent(ui, onOpenSettings, onOpenShelf, vm::retry, vm::createScannerTestFolder, vm::rebuild)
 }
 
 @Composable
 private fun HomeContent(
     ui: HomeUi,
     onOpenSettings: () -> Unit,
+    onOpenShelf: () -> Unit,
     onRetry: () -> Unit,
     onCreateFolder: () -> Unit,
     onRebuild: () -> Unit,
@@ -67,6 +68,9 @@ private fun HomeContent(
             if (ui.auth is AuthState.SignedIn) {
                 Spacer(Modifier.height(36.dp))
                 LibraryBlock(ui.stats, ui.sync, onRebuild)
+                OutlinedButton(onClick = onOpenShelf, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Open shelf preview")
+                }
 
                 Spacer(Modifier.height(36.dp))
                 Text("Folders", style = MaterialTheme.typography.titleLarge, color = colors.onBackground)

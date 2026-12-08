@@ -8,6 +8,7 @@ import app.crate.scanner.BuildConfig
 import androidx.room.Room
 import app.crate.scanner.data.auth.CredentialHolder
 import app.crate.scanner.data.local.CrateDatabase
+import app.crate.scanner.data.local.LibraryDao
 import app.crate.scanner.data.local.SyncDao
 import app.crate.scanner.data.remote.DISCOGS_API_BASE
 import app.crate.scanner.data.remote.DiscogsApi
@@ -28,6 +29,10 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.util.concurrent.TimeUnit
+import coil3.ImageLoader
+import coil3.disk.DiskCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import okio.Path.Companion.toOkioPath
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
@@ -79,4 +84,27 @@ object AppModule {
 
     @Provides
     fun syncDao(db: CrateDatabase): SyncDao = db.syncDao()
+
+    @Provides
+    fun libraryDao(db: CrateDatabase): LibraryDao = db.libraryDao()
+
+    /**
+     * Covers: signed i.discogs.com URLs that need no credentials (Discogs docs, Images). They are
+     * not API calls, so they skip the API rate limiter and never carry the token.
+     */
+    @Provides @Singleton
+    fun imageLoader(@ApplicationContext context: Context): ImageLoader {
+        val client = OkHttpClient.Builder()
+            .addInterceptor(DiscogsHeadersInterceptor(BuildConfig.USER_AGENT, { null }))
+            .build()
+        return ImageLoader.Builder(context)
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(context.cacheDir.resolve("covers").toOkioPath())
+                    .maxSizeBytes(256L * 1024 * 1024)
+                    .build()
+            }
+            .build()
+    }
 }
