@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.crate.scanner.data.auth.AuthRepository
 import app.crate.scanner.data.auth.AuthState
+import app.crate.scanner.data.auth.SignInState
 import app.crate.scanner.data.local.FolderEntity
 import app.crate.scanner.data.local.LibraryStats
 import app.crate.scanner.data.local.OutboxCounts
@@ -42,6 +43,12 @@ class SettingsViewModel @Inject constructor(
     private fun <T> stateOf(f: kotlinx.coroutines.flow.Flow<T>, init: T) = f.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), init)
 
     val authState: StateFlow<AuthState> = auth.state
+    val signIn: StateFlow<SignInState> = auth.signIn
+    val oauthAvailable: Boolean = auth.oauthAvailable
+
+    /** Returns the Discogs page to open in a Custom Tab, or null (the reason is in [signIn]). */
+    suspend fun beginSignIn(): String? = auth.beginSignIn()
+    fun cancelSignIn() = auth.cancelSignIn()
     val appearance: StateFlow<Appearance> = stateOf(appearancePrefs.appearance, Appearance.System)
     val folders: StateFlow<List<FolderEntity>> = stateOf(collection.folders, emptyList())
     val stats: StateFlow<LibraryStats?> = stateOf(collection.stats, null)
@@ -94,7 +101,7 @@ class SettingsViewModel @Inject constructor(
 
     fun signOut() = viewModelScope.launch {
         auth.signOut()
-        _token.value = TokenUi(message = "Saved token removed from this phone.")
+        _token.value = TokenUi(message = "Signed out. The sign-in was removed from this phone.")
     }
 
     /** Creates the `Scanner Test` folder that all writes go to during development (brief 0.5). */

@@ -23,8 +23,8 @@ class InterceptorsTest {
     @After fun tearDown() = server.shutdown()
 
     private fun client(apiHost: String = server.hostName) = OkHttpClient.Builder()
-        .addInterceptor(DiscogsHeadersInterceptor("CrateTest/1.0", { "Discogs token=abc" }, apiHost))
         .addInterceptor(RateLimitInterceptor(limiter))
+        .addInterceptor(DiscogsHeadersInterceptor("CrateTest/1.0", { "Discogs token=abc" }, apiHost))
         .build()
 
     @Test
@@ -34,6 +34,28 @@ class InterceptorsTest {
         val req = server.takeRequest()
         assertEquals("CrateTest/1.0", req.getHeader("User-Agent"))
         assertEquals("Discogs token=abc", req.getHeader("Authorization"))
+    }
+
+    @Test
+    fun `keeps an authorization header the request already has`() {
+        server.enqueue(MockResponse().setBody("oauth_token=a&oauth_token_secret=b"))
+        val own = "OAuth oauth_consumer_key=\"k\""
+        client().newCall(Request.Builder().url(server.url("/oauth/request_token")).header("Authorization", own).build()).execute().close()
+        assertEquals(own, server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test
+    fun `a retried request gets a fresh auth header`() {
+        var n = 0
+        val c = OkHttpClient.Builder()
+            .addInterceptor(RateLimitInterceptor(limiter))
+            .addInterceptor(DiscogsHeadersInterceptor("CrateTest/1.0", { "OAuth oauth_nonce=\"${++n}\"" }, server.hostName))
+            .build()
+        server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "0"))
+        server.enqueue(MockResponse().setBody("{}"))
+        c.newCall(Request.Builder().url(server.url("/x")).build()).execute().close()
+        assertEquals("OAuth oauth_nonce=\"1\"", server.takeRequest().getHeader("Authorization"))
+        assertEquals("OAuth oauth_nonce=\"2\"", server.takeRequest().getHeader("Authorization"))
     }
 
     @Test

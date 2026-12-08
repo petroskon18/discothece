@@ -66,8 +66,10 @@ object AppModule {
 
     @Provides @Singleton
     fun okHttp(holder: CredentialHolder, limiter: RateLimiter): OkHttpClient = OkHttpClient.Builder()
-        .addInterceptor(DiscogsHeadersInterceptor(BuildConfig.USER_AGENT, holder))
+        // Limiter first, so a request held back (or retried after a 429) gets its auth header,
+        // with a fresh OAuth nonce and timestamp, only when it actually goes out.
         .addInterceptor(RateLimitInterceptor(limiter))
+        .addInterceptor(DiscogsHeadersInterceptor(BuildConfig.USER_AGENT, holder))
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

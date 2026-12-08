@@ -2,6 +2,14 @@ package app.crate.scanner.ui.settings
 
 import app.crate.scanner.data.scan.SCANNER_TEST_FOLDER
 import androidx.compose.foundation.background
+import androidx.browser.customtabs.CustomTabColorSchemeParams
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
+import app.crate.scanner.data.auth.SignInState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -83,6 +91,21 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
     val testOnly by vm.testOnly.collectAsStateWithLifecycle()
     val folderMessage by vm.folderMessage.collectAsStateWithLifecycle()
     val folderBusy by vm.folderBusy.collectAsStateWithLifecycle()
+    val signIn by vm.signIn.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val uiScope = rememberCoroutineScope()
+    val browserColor = MaterialTheme.colorScheme.background.toArgb()
+    val startSignIn: () -> Unit = {
+        uiScope.launch {
+            vm.beginSignIn()?.let { url ->
+                CustomTabsIntent.Builder()
+                    .setDefaultColorSchemeParams(CustomTabColorSchemeParams.Builder().setToolbarColor(browserColor).build())
+                    .setShowTitle(true)
+                    .build()
+                    .launchUrl(context, url.toUri())
+            }
+        }
+    }
     val colors = MaterialTheme.colorScheme
     val shelf = LocalShelfColors.current
     val n = NumberFormat.getIntegerInstance()
@@ -115,6 +138,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
                 )
                 Text(
                     when (a.source) {
+                        CredentialSource.OAuth -> "signed in with Discogs · saved on this phone"
                         CredentialSource.Saved -> "personal token · saved on this phone"
                         CredentialSource.DebugBuild -> "personal token · from debug build"
                     },
@@ -122,6 +146,40 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
                     color = colors.onSurfaceVariant,
                 )
             }
+        }
+        val signedInWithOAuth = (auth as? AuthState.SignedIn)?.source == CredentialSource.OAuth
+        when (val si = signIn) {
+            SignInState.Starting -> Muted("Asking Discogs for a sign-in page…")
+            SignInState.InBrowser -> {
+                Muted("Approve the app on the Discogs page in the browser. You'll come back here.")
+                TextButton(onClick = vm::cancelSignIn, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+            }
+            SignInState.Finishing -> Muted("Finishing sign-in…")
+            is SignInState.Failed -> Muted(si.message)
+            SignInState.Idle -> Unit
+        }
+        if (!signedInWithOAuth && vm.oauthAvailable && signIn !is SignInState.Finishing) {
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = startSignIn,
+                enabled = signIn !is SignInState.Starting,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Sign in with Discogs") }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Opens discogs.com in the browser. You type your password there, never in this app.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
+        }
+        if (signedInWithOAuth) {
+            TextButton(onClick = vm::signOut, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
+            Text(
+                "To cut the app off completely, also revoke it on discogs.com under Settings → Applications.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
         }
 
         // --- Library sync ---
@@ -220,7 +278,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
 
         // --- Token ---
         SectionTitle("Personal access token")
-        Muted("Generate one on discogs.com under Settings → Developers. It's checked with Discogs, then stored encrypted on this phone.")
+        Muted("For development, instead of signing in. Generate one on discogs.com under Settings → Developers. It's checked with Discogs, then stored encrypted on this phone.")
         Spacer(Modifier.height(12.dp))
         var tokenText by rememberSaveable { mutableStateOf("") }
         OutlinedTextField(

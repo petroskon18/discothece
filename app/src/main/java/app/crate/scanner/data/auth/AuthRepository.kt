@@ -24,18 +24,33 @@ sealed interface AuthState {
     data class Unreachable(val source: CredentialSource) : AuthState
 }
 
+/** Progress of "Sign in with Discogs" (OAuth in the browser). */
+sealed interface SignInState {
+    data object Idle : SignInState
+    data object Starting : SignInState
+    /** The Discogs page is open in the browser; waiting for crate-scanner://oauth. */
+    data object InBrowser : SignInState
+    data object Finishing : SignInState
+    data class Failed(val message: String) : SignInState
+}
+
 @Singleton
 class AuthRepository @Inject constructor(
     private val store: CredentialStore,
     private val holder: CredentialHolder,
     private val api: DiscogsApi,
-    @ApplicationScope scope: CoroutineScope,
+    private val oauth: OAuthClient,
+    @ApplicationScope private val scope: CoroutineScope,
 ) {
     private val mutex = Mutex()
     private val _state = MutableStateFlow<AuthState>(AuthState.Loading)
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
     private var source: CredentialSource = CredentialSource.Saved
+
+    private val _signIn = MutableStateFlow<SignInState>(SignInState.Idle)
+    val signIn: StateFlow<SignInState> = _signIn.asStateFlow()
+    val oauthAvailable: Boolean get() = oauth.configured
 
     init {
         scope.launch { restore() }
@@ -46,7 +61,10 @@ class AuthRepository @Inject constructor(
             .onFailure { L.w("Could not read saved credentials", it) }
             .getOrNull()
         when {
-            saved != null -> { holder.current = saved; source = CredentialSource.Saved }
+            saved != null -> {
+                holder.current = saved
+                source = if (saved is Credentials.OAuth) CredentialSource.OAuth else CredentialSource.Saved
+            }
             BuildConfig.DEV_TOKEN.isNotBlank() -> {
                 holder.current = Credentials.PersonalToken(BuildConfig.DEV_TOKEN)
                 source = CredentialSource.DebugBuild
@@ -64,6 +82,7 @@ class AuthRepository @Inject constructor(
     /** Checks a pasted token first and saves it only if Discogs accepts it. */
     suspend fun usePersonalToken(token: String): AuthState = mutex.withLock {
         val previous = holder.current to source
+        val previousState = _state.value
         holder.current = Credentials.PersonalToken(token.trim())
         source = CredentialSource.Saved
         val result = check()
@@ -73,8 +92,83 @@ class AuthRepository @Inject constructor(
         } else {
             holder.current = previous.first
             source = previous.second
+            _state.value = previousState
         }
         result
+    }
+
+    /** Step 1: gets a request token and returns the Discogs page to open in the browser. */
+    suspend fun beginSignIn(): String? {
+        if (!oauth.configured) {
+            _signIn.value = SignInState.Failed("This build has no Discogs app key. Add it to local.properties.")
+            return null
+        }
+        _signIn.value = SignInState.Starting
+        return try {
+            val request = oauth.requestToken(BuildConfig.OAUTH_CALLBACK)
+            store.savePending(request)
+            _signIn.value = SignInState.InBrowser
+            oauth.authorizeUrl(request)
+        } catch (e: OAuthRefused) {
+            L.w("Request token refused: ${e.code}")
+            _signIn.value = SignInState.Failed("Discogs refused the app's sign-in request (HTTP ${e.code}).")
+            null
+        } catch (e: IOException) {
+            _signIn.value = SignInState.Failed("Couldn't reach Discogs. Check the connection and try again.")
+            null
+        }
+    }
+
+    /** The browser came back to crate-scanner://oauth. Runs in the app scope so leaving a screen can't cut it short. */
+    fun onCallback(query: Map<String, String?>) {
+        scope.launch { finishSignIn(query) }
+    }
+
+    fun cancelSignIn() {
+        if (_signIn.value !is SignInState.Finishing) _signIn.value = SignInState.Idle
+    }
+
+    private suspend fun finishSignIn(query: Map<String, String?>) = mutex.withLock {
+        val pending = runCatching { store.loadPending() }.getOrNull()
+        when (val cb = OAuth1.parseCallback(query)) {
+            OAuth1.Callback.Denied -> {
+                store.clearPending()
+                _signIn.value = SignInState.Failed("You declined on Discogs. Nothing changed.")
+            }
+            OAuth1.Callback.Invalid -> _signIn.value = SignInState.Failed("Discogs sent back an incomplete answer. Try again.")
+            is OAuth1.Callback.Approved -> {
+                if (pending == null || pending.token != cb.token) {
+                    _signIn.value = SignInState.Failed("That sign-in has expired. Try again.")
+                    return@withLock
+                }
+                _signIn.value = SignInState.Finishing
+                val previous = holder.current to source
+                val previousState = _state.value
+                try {
+                    val creds = oauth.accessToken(pending, cb.verifier)
+                    store.clearPending()
+                    holder.current = creds
+                    source = CredentialSource.OAuth
+                    val result = check()
+                    if (result is AuthState.SignedIn) {
+                        store.save(creds)
+                        _state.value = result
+                        _signIn.value = SignInState.Idle
+                        L.d("Signed in with OAuth")
+                    } else {
+                        holder.current = previous.first; source = previous.second; _state.value = previousState
+                        _signIn.value = SignInState.Failed("Discogs didn't accept the new sign-in. Try again.")
+                    }
+                } catch (e: OAuthRefused) {
+                    L.w("Access token refused: ${e.code}")
+                    _signIn.value = SignInState.Failed(
+                        if (e.code == 400) "Discogs didn't confirm the approval. Try again." else "That sign-in has expired. Try again.",
+                    )
+                } catch (e: IOException) {
+                    _signIn.value = SignInState.Failed("Lost the connection while finishing sign-in. Try again.")
+                }
+            }
+        }
     }
 
     suspend fun signOut() = mutex.withLock {

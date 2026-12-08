@@ -87,7 +87,18 @@ class OutboxSender @Inject constructor(
                 return
             }
             if (plan.instancePost) {
-                api.editInstance(user, row.remoteFolderId, row.releaseId, id, InstanceEditBody(plan.moveTo, plan.rating))
+                // Discogs ignores rating 0 on an instance; clearing needs the release-rating DELETE.
+                val setRating = plan.rating?.takeIf { it > 0 }
+                if (plan.moveTo != null || setRating != null) {
+                    api.editInstance(user, row.remoteFolderId, row.releaseId, id, InstanceEditBody(plan.moveTo, setRating))
+                }
+                if (plan.rating == 0) {
+                    try {
+                        api.deleteReleaseRating(row.releaseId, user)
+                    } catch (e: HttpException) {
+                        if (e.code() != 404) throw e // 404: nothing to clear
+                    }
+                }
                 dao.updateCopyEdit(id) { OutboxLogic.afterInstancePost(it, plan.moveTo, plan.rating) }
                 L.d("Outbox: copy $id moved=${plan.moveTo} rating=${plan.rating}")
             }

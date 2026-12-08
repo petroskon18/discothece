@@ -119,8 +119,13 @@ Legend: [ ] todo, [x] done, [~] in progress.
 
 ### Phase 8: OAuth login
 - [x] User registered the Discogs app "Crate Scanner" (callback `crate-scanner://oauth`). Key/secret go in `local.properties` (`discogs.consumerKey`, `discogs.consumerSecret`) → `BuildConfig`
-- [ ] Custom Tabs flow, `crate-scanner://oauth` callback, PLAINTEXT signing, tokens in encrypted storage
-- **Accept:** the user signs in on the phone themselves; the token fallback still works.
+- [x] Custom Tabs flow, `crate-scanner://oauth` callback, PLAINTEXT signing, tokens in encrypted storage
+- **Flow (checked against the live docs 2026-12-08):** `GET /oauth/request_token` (signature `consumer_secret&`, `oauth_callback`) → Custom Tab on `https://www.discogs.com/oauth/authorize?oauth_token=…` → Discogs redirects to `crate-scanner://oauth?oauth_token=…&oauth_verifier=…` (or `?denied=…`) → `POST /oauth/access_token` (signature `consumer_secret&request_token_secret`, `oauth_verifier`) → `/oauth/identity` check → access token + secret saved with Tink/Keystore. Responses are form-encoded, not JSON.
+- **Details:** `OAuth1` (pure, tested) builds headers with RFC 3986 encoding. Both `&` and `%26` in the signature were accepted in a live probe; we send the encoded form. Every request gets a fresh nonce and timestamp. The rate limiter now runs *before* the header interceptor, so a request held back or retried after a 429 is signed when it actually goes out. The pending request token is stored encrypted, so the flow survives the app being killed while the browser is open. A callback is only accepted if its token matches the pending one (no sign-in from a stray link). `MainActivity` is `singleTask` so the redirect closes the Custom Tab and returns to the same screen.
+- **Settings:** "Sign in with Discogs" (with progress, Cancel, and plain error messages), "Sign out" (removes the sign-in from the phone; Discogs has no revoke endpoint, so the screen points to discogs.com → Settings → Applications). The personal token section stays as the developer fallback. Saved credentials win over the debug-build token.
+- **Finding:** Discogs accepts `rating: 0` on the instance edit (204) but ignores it. Clearing a rating needs `DELETE /releases/{id}/rating/{username}`. The outbox now uses that.
+- **Checked on the phone (2026-12-08):** the user signed in themselves in the browser; the app showed "signed in with Discogs · saved on this phone". After a force-stop it restored the sign-in and ran a full pull with OAuth-signed requests. Through OAuth, set the Odelay test copy's rating to 2, then cleared it; Discogs shows 0.
+- **Accept:** the user signs in on the phone themselves ✔; the token fallback still works ✔ (unit-tested, and the token path is unchanged). 86 unit tests pass.
 
 ### Phase 9: Polish, design pass, tests
 - [ ] Dark mode, contrast, touch targets, reduce motion, empty/error states

@@ -28,7 +28,8 @@ class DiscogsHeadersInterceptor(
         val b = req.newBuilder().header("User-Agent", userAgent)
         if (req.url.host == apiHost) {
             if (SimulatedOffline.on) throw IOException("Simulated offline (debug)")
-            auth.authorizationHeader()?.let { b.header("Authorization", it) }
+            // A request that already carries one (the OAuth sign-in steps) keeps its own.
+            if (req.header("Authorization") == null) auth.authorizationHeader()?.let { b.header("Authorization", it) }
         }
         return chain.proceed(b.build())
     }

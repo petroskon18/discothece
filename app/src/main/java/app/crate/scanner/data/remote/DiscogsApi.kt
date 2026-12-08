@@ -90,6 +90,10 @@ interface DiscogsApi {
         @Body body: FieldValueBody,
     )
 
+    /** Clears the user's rating of a release. Editing an instance with rating 0 is accepted (204) but ignored. */
+    @DELETE("releases/{releaseId}/rating/{username}")
+    suspend fun deleteReleaseRating(@Path("releaseId") releaseId: Long, @Path("username") username: String)
+
     @PUT("users/{username}/wants/{releaseId}")
     suspend fun addWant(@Path("username") username: String, @Path("releaseId") releaseId: Long)
 

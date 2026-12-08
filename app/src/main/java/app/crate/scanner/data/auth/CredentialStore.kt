@@ -58,4 +58,23 @@ class CredentialStore @Inject constructor(
     suspend fun clear() {
         dataStore.edit { it.remove(key) }
     }
+
+    // --- The request token while the user is in the browser (the app may be killed meanwhile) ---
+    private val pendingKey = stringPreferencesKey("oauth_pending_v1")
+
+    suspend fun savePending(token: RequestToken) = withContext(Dispatchers.IO) {
+        val plain = "${token.token}\n${token.secret}".toByteArray()
+        val blob = Base64.encodeToString(aead.encrypt(plain, "crate.oauth.pending".toByteArray()), Base64.NO_WRAP)
+        dataStore.edit { it[pendingKey] = blob }
+    }
+
+    suspend fun loadPending(): RequestToken? = withContext(Dispatchers.IO) {
+        val blob = dataStore.data.first()[pendingKey] ?: return@withContext null
+        val parts = aead.decrypt(Base64.decode(blob, Base64.NO_WRAP), "crate.oauth.pending".toByteArray()).decodeToString().split('\n')
+        if (parts.size == 2) RequestToken(parts[0], parts[1]) else null
+    }
+
+    suspend fun clearPending() {
+        dataStore.edit { it.remove(pendingKey) }
+    }
 }
