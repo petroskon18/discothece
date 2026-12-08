@@ -32,18 +32,29 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.crate.scanner.data.auth.AuthState
 import app.crate.scanner.data.auth.CredentialSource
-import app.crate.scanner.data.remote.FolderDto
+import app.crate.scanner.data.local.FolderEntity
+import app.crate.scanner.data.local.LibraryStats
+import app.crate.scanner.data.sync.PullProgress
+import app.crate.scanner.data.sync.SyncState
+import android.text.format.DateUtils
+import java.text.NumberFormat
 import app.crate.scanner.ui.theme.CatalogueStyle
 import app.crate.scanner.ui.theme.LocalShelfColors
 
 @Composable
 fun HomeScreen(onOpenSettings: () -> Unit, vm: HomeViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    HomeContent(ui, onOpenSettings, vm::retry, vm::createScannerTestFolder)
+    HomeContent(ui, onOpenSettings, vm::retry, vm::createScannerTestFolder, vm::rebuild)
 }
 
 @Composable
-private fun HomeContent(ui: HomeUi, onOpenSettings: () -> Unit, onRetry: () -> Unit, onCreateFolder: () -> Unit) {
+private fun HomeContent(
+    ui: HomeUi,
+    onOpenSettings: () -> Unit,
+    onRetry: () -> Unit,
+    onCreateFolder: () -> Unit,
+    onRebuild: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Box(
         Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().padding(horizontal = 24.dp),
@@ -55,23 +66,24 @@ private fun HomeContent(ui: HomeUi, onOpenSettings: () -> Unit, onRetry: () -> U
 
             if (ui.auth is AuthState.SignedIn) {
                 Spacer(Modifier.height(36.dp))
+                LibraryBlock(ui.stats, ui.sync, onRebuild)
+
+                Spacer(Modifier.height(36.dp))
                 Text("Folders", style = MaterialTheme.typography.titleLarge, color = colors.onBackground)
                 Spacer(Modifier.height(12.dp))
-                when (val f = ui.folders) {
-                    FoldersState.Idle, FoldersState.Loading -> Muted("Reading your folders…")
-                    FoldersState.Failed -> Muted("Couldn't read your folders. Check the connection and try again.")
-                    is FoldersState.Loaded -> {
-                        f.folders.forEach { FolderRow(it, isTest = it.name == SCANNER_TEST_FOLDER) }
-                        Spacer(Modifier.height(20.dp))
-                        if (ui.scannerTest == null) {
-                            Muted("New records go into a folder called “$SCANNER_TEST_FOLDER” until you choose otherwise. It doesn't exist yet.")
-                            Spacer(Modifier.height(12.dp))
-                            OutlinedButton(onClick = onCreateFolder, enabled = !ui.creatingFolder, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(if (ui.creatingFolder) "Creating…" else "Create “$SCANNER_TEST_FOLDER” folder")
-                            }
-                        } else {
-                            Muted("New records go into “$SCANNER_TEST_FOLDER” for now.")
+                if (ui.folders.isEmpty()) {
+                    Muted(if (ui.sync is SyncState.Running) "Reading your folders…" else "No folders yet.")
+                } else {
+                    ui.folders.forEach { FolderRow(it, isTest = it.name == SCANNER_TEST_FOLDER) }
+                    Spacer(Modifier.height(20.dp))
+                    if (ui.scannerTest == null) {
+                        Muted("New records go into a folder called “$SCANNER_TEST_FOLDER” until you choose otherwise. It doesn't exist yet.")
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(onClick = onCreateFolder, enabled = !ui.creatingFolder, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(if (ui.creatingFolder) "Creating…" else "Create “$SCANNER_TEST_FOLDER” folder")
                         }
+                    } else {
+                        Muted("New records go into “$SCANNER_TEST_FOLDER” for now.")
                     }
                 }
             }
@@ -137,7 +149,7 @@ private fun AuthBlock(state: AuthState, onOpenSettings: () -> Unit, onRetry: () 
 }
 
 @Composable
-private fun FolderRow(folder: FolderDto, isTest: Boolean) {
+private fun FolderRow(folder: FolderEntity, isTest: Boolean) {
     val shelf = LocalShelfColors.current
     val colors = MaterialTheme.colorScheme
     Column {
@@ -162,4 +174,67 @@ private fun FolderRow(folder: FolderDto, isTest: Boolean) {
 @Composable
 private fun Muted(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun LibraryBlock(stats: LibraryStats?, sync: SyncState, onRebuild: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val n = NumberFormat.getIntegerInstance()
+    Text("Library", style = MaterialTheme.typography.titleLarge, color = colors.onBackground)
+    Spacer(Modifier.height(8.dp))
+    if (stats != null && stats.lastFullSyncAt != null) {
+        val copies = stats.copies
+        Text(
+            when {
+                copies == 0 -> "Your collection is empty on Discogs."
+                copies == stats.releases -> "${n.format(copies)} ${if (copies == 1) "record" else "records"} on this phone"
+                else -> "${n.format(copies)} copies of ${n.format(stats.releases)} releases on this phone"
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.onBackground,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "wantlist ${n.format(stats.wants)} · synced ${syncedAgo(stats.lastFullSyncAt)}",
+            style = CatalogueStyle,
+            color = colors.onSurfaceVariant,
+        )
+    }
+    Spacer(Modifier.height(10.dp))
+    when (sync) {
+        is SyncState.Running -> {
+            val p = sync.progress
+            Muted(
+                when (p.stage) {
+                    PullProgress.Stage.Folders -> "Reading folders and fields…"
+                    PullProgress.Stage.Collection -> "Reading your collection · ${n.format(p.done)} of ${p.total?.let(n::format) ?: "…"}"
+                    PullProgress.Stage.Wantlist -> "Reading your wantlist · ${n.format(p.done)} of ${p.total?.let(n::format) ?: "…"}"
+                },
+            )
+        }
+        is SyncState.Failed -> Muted(
+            if (sync.offline) "Couldn't reach Discogs. Your library here is unchanged."
+            else "Discogs returned an error. Your library here is unchanged.",
+        )
+        is SyncState.Done -> {
+            val s = sync.summary
+            if (s.added + s.removed + s.changed > 0) {
+                Muted(listOfNotNull(
+                    s.added.takeIf { it > 0 }?.let { "$it new" },
+                    s.changed.takeIf { it > 0 }?.let { "$it changed" },
+                    s.removed.takeIf { it > 0 }?.let { "$it removed" },
+                ).joinToString(" · ") + " since last sync.")
+            }
+        }
+        SyncState.Idle -> Unit
+    }
+    TextButton(onClick = onRebuild, enabled = sync !is SyncState.Running, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text("Rebuild library from Discogs")
+    }
+}
+
+private fun syncedAgo(at: Long): String {
+    val now = System.currentTimeMillis()
+    return if (now - at < DateUtils.MINUTE_IN_MILLIS) "just now"
+    else DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS).toString().lowercase()
 }

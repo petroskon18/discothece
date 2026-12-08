@@ -5,7 +5,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import app.crate.scanner.BuildConfig
+import androidx.room.Room
 import app.crate.scanner.data.auth.CredentialHolder
+import app.crate.scanner.data.local.CrateDatabase
+import app.crate.scanner.data.local.SyncDao
 import app.crate.scanner.data.remote.DISCOGS_API_BASE
 import app.crate.scanner.data.remote.DiscogsApi
 import app.crate.scanner.data.remote.DiscogsHeadersInterceptor
@@ -69,4 +72,11 @@ object AppModule {
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(DiscogsApi::class.java)
+
+    @Provides @Singleton
+    fun database(@ApplicationContext context: Context): CrateDatabase =
+        Room.databaseBuilder(context, CrateDatabase::class.java, "crate.db").build()
+
+    @Provides
+    fun syncDao(db: CrateDatabase): SyncDao = db.syncDao()
 }

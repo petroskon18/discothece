@@ -22,3 +22,88 @@ data class FoldersResponse(val folders: List<FolderDto> = emptyList())
 
 @Serializable
 data class FolderNameBody(val name: String)
+
+@Serializable
+data class Pagination(
+    val page: Int = 1,
+    val pages: Int = 1,
+    val items: Int = 0,
+    @SerialName("per_page") val perPage: Int = 50,
+)
+
+@Serializable
+data class ArtistDto(val id: Long = 0, val name: String = "", val anv: String = "", val join: String = "")
+
+@Serializable
+data class LabelDto(val id: Long = 0, val name: String = "", val catno: String = "")
+
+@Serializable
+data class FormatDto(
+    val name: String = "",
+    val qty: String = "1",
+    val descriptions: List<String> = emptyList(),
+    val text: String? = null,
+)
+
+@Serializable
+data class BasicInformationDto(
+    val id: Long,
+    val title: String = "",
+    val year: Int = 0,
+    val thumb: String = "",
+    @SerialName("cover_image") val coverImage: String = "",
+    val formats: List<FormatDto> = emptyList(),
+    val labels: List<LabelDto> = emptyList(),
+    val artists: List<ArtistDto> = emptyList(),
+    val genres: List<String> = emptyList(),
+    val styles: List<String> = emptyList(),
+)
+
+@Serializable
+data class NoteDto(@SerialName("field_id") val fieldId: Long, val value: String = "")
+
+@Serializable
+data class CollectionItemDto(
+    val id: Long,
+    @SerialName("instance_id") val instanceId: Long,
+    @SerialName("folder_id") val folderId: Long,
+    val rating: Int = 0,
+    @SerialName("date_added") val dateAdded: String? = null,
+    @SerialName("basic_information") val basic: BasicInformationDto,
+    val notes: List<NoteDto> = emptyList(),
+)
+
+@Serializable
+data class CollectionPage(
+    val pagination: Pagination = Pagination(),
+    val releases: List<CollectionItemDto> = emptyList(),
+)
+
+@Serializable
+data class FieldDto(
+    val id: Long,
+    val name: String,
+    val type: String = "textarea",
+    val options: List<String> = emptyList(),
+    val position: Int = 0,
+    val public: Boolean = false,
+    val lines: Int? = null,
+)
+
+@Serializable
+data class FieldsResponse(val fields: List<FieldDto> = emptyList())
+
+@Serializable
+data class WantDto(
+    val id: Long,
+    val rating: Int = 0,
+    val notes: String? = null,
+    @SerialName("date_added") val dateAdded: String? = null,
+    @SerialName("basic_information") val basic: BasicInformationDto,
+)
+
+@Serializable
+data class WantsPage(
+    val pagination: Pagination = Pagination(),
+    val wants: List<WantDto> = emptyList(),
+)

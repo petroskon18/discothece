@@ -56,11 +56,12 @@ Legend: [ ] todo, [x] done, [~] in progress.
 - [x] Find or create the `Scanner Test` folder (created 2026-12-08 from the app, as the brief says)
 - **Accept:** the app shows "Signed in as <user>" on the phone; limiter tests pass.
 
-### Phase 3: Room mirror + full collection pull
-- [ ] Entities: release, instance, folder, custom field, note value, want, sync state
-- [ ] Full pull of folder 0 (paged, 100/page, with progress) plus folders, fields and wants
-- [ ] Unit tests for the merge logic
+### Phase 3: Room mirror + full collection pull [x]
+- [x] Entities: release, instance (one row per owned copy, keyed by instance_id), folder, custom field, note value, want, sync_meta. Schema exported to `app/schemas/`
+- [x] Full pull of folder 0 (paged, 100/page, with progress) plus folders, fields and wants. Runs on first sign-in, after an account change, and from "Rebuild library from Discogs"; applied in one Room transaction, so a failed pull leaves the library untouched
+- [x] Unit tests for the merge logic (7), mapping (5), and a 3-page fetch against a mock server (1)
 - **Accept:** the whole collection is cached on the phone; the item count matches discogs.com.
+- Checked 2026-12-08: 0 copies / 5 wants match Discogs; no re-pull after restart; Rebuild works. Paging past 100 has only been tested against the mock server, because the real collection is empty.
 
 ### Phase 4: Library UI (Record shelf)
 - [ ] **Static preview screen** (shelf + release detail) with real data → screenshot → user approves
