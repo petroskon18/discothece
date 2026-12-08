@@ -1,0 +1,72 @@
+package app.crate.scanner.di
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStore
+import app.crate.scanner.BuildConfig
+import app.crate.scanner.data.auth.CredentialHolder
+import app.crate.scanner.data.remote.DISCOGS_API_BASE
+import app.crate.scanner.data.remote.DiscogsApi
+import app.crate.scanner.data.remote.DiscogsHeadersInterceptor
+import app.crate.scanner.data.remote.RateLimitInterceptor
+import app.crate.scanner.data.remote.RateLimiter
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.util.concurrent.TimeUnit
+import javax.inject.Qualifier
+import javax.inject.Singleton
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ApplicationScope
+
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+@Module
+@InstallIn(SingletonComponent::class)
+object AppModule {
+
+    @Provides @Singleton @ApplicationScope
+    fun applicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @Provides @Singleton
+    fun dataStore(@ApplicationContext context: Context): DataStore<Preferences> = context.settingsDataStore
+
+    @Provides @Singleton
+    fun json(): Json = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        coerceInputValues = true
+    }
+
+    @Provides @Singleton
+    fun rateLimiter(): RateLimiter = RateLimiter()
+
+    @Provides @Singleton
+    fun okHttp(holder: CredentialHolder, limiter: RateLimiter): OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(DiscogsHeadersInterceptor(BuildConfig.USER_AGENT, holder))
+        .addInterceptor(RateLimitInterceptor(limiter))
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    @Provides @Singleton
+    fun discogsApi(client: OkHttpClient, json: Json): DiscogsApi = Retrofit.Builder()
+        .baseUrl(DISCOGS_API_BASE)
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(DiscogsApi::class.java)
+}

@@ -11,6 +11,8 @@ Brief: `CLAUDE.md`. Every write to Discogs goes to the `Scanner Test` folder unt
 - compileSdk **37.2** (core-ktx 1.19 requires it), targetSdk **37**, minSdk 26.
 - Versions: AGP 9.5.3, Kotlin 2.4.21 (Hilt 2.61 can't read 2.5 metadata yet), KSP 2.3.15, Compose BOM 2026.12.00, Hilt 2.61, Room 2.8.5, CameraX 1.7.0, ML Kit barcode 17.3.0 / text-recognition 16.0.1, Retrofit 3.0.0, OkHttp 5.5.1, kotlinx.serialization 1.13.0, Coil 3.7.0, WorkManager 2.12.0, DataStore 1.3.0, Tink 1.24.0.
 - Test device: Pixel 9 over USB. Don't change the phone's system settings (dark mode included). Check light/dark inside the app.
+- The user's Discogs collection was empty when Phase 2 was checked (All = 0). The Phase 4 "real data" preview needs some records first: scanned in Phase 6, or added by the user.
+- User-Agent: `CrateScanner/0.1 (personal Android collection app)`. It doesn't include the user's details.
 - Development auth: personal token in `local.properties` (`discogs.token=…`, git-ignored), passed in through `BuildConfig` in debug builds only.
 - Folder rename param is not in the docs. We assume `name` (same as create) and check it against the live API.
 
@@ -46,12 +48,12 @@ Legend: [ ] todo, [x] done, [~] in progress.
 - [x] `adb devices` shows the phone. App installs, launches, and a screenshot is checked
 - **Accept:** `./gradlew :app:installDebug` installs the app on the phone; a screenshot shows the themed placeholder.
 
-### Phase 2: Discogs client, rate limiter, token auth
-- [ ] Retrofit/OkHttp/kotlinx.serialization client; one interceptor for auth + User-Agent
-- [ ] Rate limiter (token bucket ≤ 60/min, adjusted from headers, backoff on 429); unit tests
-- [ ] Token auth: debug BuildConfig token, or paste one in Settings; encrypted storage (Tink + Keystore)
-- [ ] `/oauth/identity` → username shown in the app
-- [ ] Find or create the `Scanner Test` folder (read-only check; create only after the user says OK)
+### Phase 2: Discogs client, rate limiter, token auth [x]
+- [x] Retrofit/OkHttp/kotlinx.serialization client; one interceptor for auth + User-Agent (auth only sent to api.discogs.com)
+- [x] Rate limiter (sliding 60 s window, 2 below the limit, corrected from headers, backoff 5/10/20/40 s or Retry-After on 429); 12 unit tests
+- [x] Token auth: debug BuildConfig token, or paste one in Settings; encrypted storage (Tink AES-256-GCM, keyset wrapped by Keystore). *Saving from Settings not yet tried on the phone: it needs the user to paste a token.*
+- [x] `/oauth/identity` → username shown in the app
+- [x] Find or create the `Scanner Test` folder (created 2026-12-08 from the app, as the brief says)
 - **Accept:** the app shows "Signed in as <user>" on the phone; limiter tests pass.
 
 ### Phase 3: Room mirror + full collection pull

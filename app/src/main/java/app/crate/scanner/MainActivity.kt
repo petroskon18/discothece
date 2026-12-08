@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import app.crate.scanner.ui.home.HomeScreen
+import app.crate.scanner.ui.CrateNavHost
 import app.crate.scanner.ui.theme.CrateTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             CrateTheme {
-                HomeScreen()
+                CrateNavHost()
             }
         }
     }
