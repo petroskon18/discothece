@@ -55,13 +55,33 @@ data class SearchSheet(
     val error: String? = null,
 )
 
+/** Everything the crate screen can ask for; the view model implements it, UI tests use a fake. */
+interface CrateActions {
+    fun addCopy(id: Long)
+    fun removeCopy(id: Long)
+    fun remove(id: Long)
+    fun clear()
+    fun clearAdded()
+    fun choose(scanId: Long, releaseId: Long)
+    fun skip(scanId: Long)
+    fun addAnotherCopy(scanId: Long)
+    fun lookUpAgain(scanId: Long)
+    fun addAll()
+    fun retryFailed()
+    fun type(text: String, onSaved: () -> Unit)
+    fun openSearch(scanId: Long)
+    fun closeSearch()
+    fun runSearch(artist: String, title: String, catno: String)
+    fun chooseFromSearch(match: ScanMatchEntity)
+}
+
 @HiltViewModel
 class CrateViewModel @Inject constructor(
     private val queue: ScanQueue,
     private val dao: ScanDao,
     private val processor: CrateProcessor,
     private val scheduler: CrateScheduler,
-) : ViewModel() {
+) : ViewModel(), CrateActions {
 
     val ui: StateFlow<CrateUi> = combine(queue.scans, dao.observeMatches(), dao.observeOwned(), processor.work) { scans, matches, owned, work ->
         val byScan = matches.groupBy { it.scanId }
@@ -92,25 +112,25 @@ class CrateViewModel @Inject constructor(
         scheduler.kick()
     }
 
-    fun addCopy(id: Long) { viewModelScope.launch { queue.addCopy(id) } }
-    fun removeCopy(id: Long) { viewModelScope.launch { queue.removeCopy(id) } }
-    fun remove(id: Long) { viewModelScope.launch { queue.remove(id) } }
-    fun clear() { viewModelScope.launch { queue.clear() } }
-    fun clearAdded() { viewModelScope.launch { dao.clearAdded() } }
+    override fun addCopy(id: Long) { viewModelScope.launch { queue.addCopy(id) } }
+    override fun removeCopy(id: Long) { viewModelScope.launch { queue.removeCopy(id) } }
+    override fun remove(id: Long) { viewModelScope.launch { queue.remove(id) } }
+    override fun clear() { viewModelScope.launch { queue.clear() } }
+    override fun clearAdded() { viewModelScope.launch { dao.clearAdded() } }
 
-    fun choose(scanId: Long, releaseId: Long) { viewModelScope.launch { dao.choose(scanId, releaseId) } }
-    fun skip(scanId: Long) { viewModelScope.launch { dao.setState(scanId, ScanState.Skipped.name) } }
-    fun addAnotherCopy(scanId: Long) { viewModelScope.launch { dao.setAddOwned(scanId, true) } }
+    override fun choose(scanId: Long, releaseId: Long) { viewModelScope.launch { dao.choose(scanId, releaseId) } }
+    override fun skip(scanId: Long) { viewModelScope.launch { dao.setState(scanId, ScanState.Skipped.name) } }
+    override fun addAnotherCopy(scanId: Long) { viewModelScope.launch { dao.setAddOwned(scanId, true) } }
 
     /** Undo a skip, or try a barcode that wasn't found again. */
-    fun lookUpAgain(scanId: Long) {
+    override fun lookUpAgain(scanId: Long) {
         viewModelScope.launch {
             dao.setLookup(scanId, ScanState.Pending.name, null, 0)
             scheduler.kick()
         }
     }
 
-    fun addAll() {
+    override fun addAll() {
         viewModelScope.launch {
             val ids = ui.value.addable.map { it.scan.id }
             if (ids.isEmpty()) return@launch
@@ -120,11 +140,11 @@ class CrateViewModel @Inject constructor(
         }
     }
 
-    fun retryFailed() {
+    override fun retryFailed() {
         viewModelScope.launch { dao.requeueFailed(); scheduler.kick() }
     }
 
-    fun type(text: String, onSaved: () -> Unit) {
+    override fun type(text: String, onSaved: () -> Unit) {
         viewModelScope.launch {
             _typedMessage.value = when (queue.record(text, source = ScanSource.Typed)) {
                 is ScanResult.Added -> { onSaved(); null }
@@ -135,10 +155,10 @@ class CrateViewModel @Inject constructor(
         }
     }
 
-    fun openSearch(scanId: Long) { _search.value = SearchSheet(scanId) }
-    fun closeSearch() { _search.value = null }
+    override fun openSearch(scanId: Long) { _search.value = SearchSheet(scanId) }
+    override fun closeSearch() { _search.value = null }
 
-    fun runSearch(artist: String, title: String, catno: String) {
+    override fun runSearch(artist: String, title: String, catno: String) {
         val sheet = _search.value ?: return
         if (artist.isBlank() && title.isBlank() && catno.isBlank()) return
         _search.value = sheet.copy(loading = true, error = null)
@@ -152,7 +172,7 @@ class CrateViewModel @Inject constructor(
         }
     }
 
-    fun chooseFromSearch(match: ScanMatchEntity) {
+    override fun chooseFromSearch(match: ScanMatchEntity) {
         viewModelScope.launch {
             dao.chooseManual(match.scanId, match.copy(position = 0))
             _search.value = null

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.crate.scanner.data.sync.PullProgress
+import app.crate.scanner.data.auth.AuthState
 import app.crate.scanner.data.sync.SyncState
 import app.crate.scanner.ui.common.syncedAgo
 import app.crate.scanner.ui.theme.CatalogueStyle
@@ -67,11 +68,12 @@ fun LibraryScreen(
     val crateCount by vm.crateCount.collectAsStateWithLifecycle()
     val outboxCounts by vm.outboxCounts.collectAsStateWithLifecycle()
     val notices by vm.notices.collectAsStateWithLifecycle()
+    val auth by vm.auth.collectAsStateWithLifecycle()
     var filtersOpen by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
 
     Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()) {
-        Header(ui, onOpenSettings)
+        Header(ui, auth, onOpenSettings)
         ScopeAndView(ui, vm::setScope, vm::setView)
         SearchField(ui.query.text, vm::setText)
         Controls(ui, vm::setSort, onOpenFilters = { filtersOpen = true }, onClear = vm::clearFilters)
@@ -84,6 +86,9 @@ fun LibraryScreen(
         ) {
             when {
                 !ui.loaded -> Unit
+                ui.totalInScope == 0 && (auth is AuthState.SignedOut || auth is AuthState.Rejected) ->
+                    SignInState(rejected = auth is AuthState.Rejected, onOpenSettings = onOpenSettings)
+                ui.totalInScope == 0 && ui.sync is SyncState.Running -> FirstPull()
                 ui.totalInScope == 0 -> EmptyState(ui.scope)
                 ui.shown == 0 -> NoMatches(onClear = { vm.clearFilters(); vm.setText("") })
                 ui.view == ViewMode.Shelf -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp)) {
@@ -153,7 +158,7 @@ private fun SyncStrip(counts: app.crate.scanner.data.local.OutboxCounts, notices
 private fun ScanBar(crateCount: Int, onScan: () -> Unit, onOpenCrate: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column {
-        androidx.compose.material3.HorizontalDivider(color = colors.outline)
+        androidx.compose.material3.HorizontalDivider(color = colors.outlineVariant)
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (crateCount > 0) {
                 TextButton(onClick = onOpenCrate, modifier = Modifier.heightIn(min = 48.dp)) { Text("Crate · $crateCount") }
@@ -167,7 +172,7 @@ private fun ScanBar(crateCount: Int, onScan: () -> Unit, onOpenCrate: () -> Unit
 }
 
 @Composable
-private fun Header(ui: LibraryUi, onOpenSettings: () -> Unit) {
+private fun Header(ui: LibraryUi, auth: AuthState, onOpenSettings: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val n = NumberFormat.getIntegerInstance()
     Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -180,7 +185,9 @@ private fun Header(ui: LibraryUi, onOpenSettings: () -> Unit) {
             sync is SyncState.Running && sync.progress.stage == PullProgress.Stage.Collection ->
                 "Reading your collection · ${n.format(sync.progress.done)} of ${sync.progress.total?.let(n::format) ?: "…"}"
             sync is SyncState.Running -> "Syncing with Discogs…"
-            sync is SyncState.Failed -> "Couldn't reach Discogs · showing what's on this phone"
+            auth is AuthState.Rejected -> "Discogs sign-in expired · sign in again in Settings"
+            sync is SyncState.Failed && sync.offline -> "Offline · showing what's on this phone"
+            sync is SyncState.Failed -> "Discogs had a problem · showing what's on this phone"
             ui.stats?.lastFullSyncAt != null -> "synced ${syncedAgo(ui.stats.lastFullSyncAt)}"
             else -> " "
         },
@@ -359,6 +366,47 @@ private fun EmptyState(scope: Scope) {
             Text(
                 if (scope == Scope.Collection) "Your Discogs collection is empty. Scanned records will stand here, one shelf per folder."
                 else "Releases you want on Discogs will show up here.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** No library yet because nobody is signed in (fresh install, or the sign-in was revoked). */
+@Composable
+private fun SignInState(rejected: Boolean, onOpenSettings: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp)) {
+        item {
+            Text(
+                if (rejected) "Sign in again" else "Connect your Discogs account",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (rejected) "Discogs no longer accepts this phone's sign-in. It may have been revoked on discogs.com."
+                else "Your library here is a copy of your Discogs collection. Sign in to bring it in; scanning works once you're connected.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+            androidx.compose.material3.Button(onClick = onOpenSettings, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Go to sign-in")
+            }
+        }
+    }
+}
+
+/** The very first pull: say what's happening rather than "no records". */
+@Composable
+private fun FirstPull() {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp)) {
+        item {
+            Text("Bringing in your collection", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Reading every record from Discogs, 100 at a time. Large collections take a few minutes; you can leave this screen.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -18,6 +18,10 @@ internal object Palette {
     val BoneSoft = Color(0xFFB3A99C)  // 7.4:1 on Charcoal
     val RuleDark = Color(0xFF3A332D)
 
+    // Borders of controls (text fields, empty rating marks): 3.7:1 on Paper, 4.1:1 on Charcoal (WCAG 1.4.11).
+    // Dividers keep the fainter Rule colours; they're decoration.
+    val ControlLine = Color(0xFF857A6E)
+
     // One restrained accent.
     val Oxblood = Color(0xFF7A2E2A)       // 8.3:1 on Paper
     val OxbloodLight = Color(0xFFD68A7E)  // for dark mode, 6.2:1 on Charcoal

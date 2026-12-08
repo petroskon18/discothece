@@ -1,5 +1,6 @@
 package app.crate.scanner.ui.theme
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -22,7 +23,7 @@ private val LightColors = lightColorScheme(
     surfaceContainerLow = Palette.PaperRaised,
     surfaceContainer = Palette.PaperSunken,
     surfaceContainerHigh = Palette.PaperSunken,
-    outline = Palette.Rule, outlineVariant = Palette.Rule,
+    outline = Palette.ControlLine, outlineVariant = Palette.Rule,
     error = Palette.Oxblood,
 )
 
@@ -36,7 +37,7 @@ private val DarkColors = darkColorScheme(
     surfaceContainerLow = Palette.CharcoalRaised,
     surfaceContainer = Palette.CharcoalRaised,
     surfaceContainerHigh = Palette.CharcoalRaised,
-    outline = Palette.RuleDark, outlineVariant = Palette.RuleDark,
+    outline = Palette.ControlLine, outlineVariant = Palette.RuleDark,
     error = Palette.OxbloodLight,
 )
 
@@ -69,3 +70,6 @@ fun CrateTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
         )
     }
 }
+
+/** For text buttons inside a text column: the label lines up with the text above it; keep heightIn(min = 48.dp). */
+val FlushButtonPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)

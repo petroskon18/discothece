@@ -1,5 +1,7 @@
 package app.crate.scanner.ui.settings
 
+import androidx.compose.foundation.layout.offset
+import app.crate.scanner.ui.theme.FlushButtonPadding
 import app.crate.scanner.data.scan.SCANNER_TEST_FOLDER
 import androidx.compose.foundation.background
 import androidx.browser.customtabs.CustomTabColorSchemeParams
@@ -114,7 +116,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
         Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
     ) {
-        TextButton(onClick = onBack, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Back") }
+        TextButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp).padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Back") }
         Text("Settings", style = MaterialTheme.typography.headlineLarge, color = colors.onBackground)
 
         // --- Account ---
@@ -125,7 +127,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             AuthState.Rejected -> Muted("Discogs didn't accept the token. It may have been revoked.")
             is AuthState.Unreachable -> {
                 Muted("Can't reach Discogs right now.")
-                TextButton(onClick = vm::retry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again") }
+                TextButton(onClick = vm::retry, modifier = Modifier.heightIn(min = 48.dp), contentPadding = FlushButtonPadding) { Text("Try again") }
             }
             is AuthState.SignedIn -> {
                 Text(
@@ -152,7 +154,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             SignInState.Starting -> Muted("Asking Discogs for a sign-in page…")
             SignInState.InBrowser -> {
                 Muted("Approve the app on the Discogs page in the browser. You'll come back here.")
-                TextButton(onClick = vm::cancelSignIn, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+                TextButton(onClick = vm::cancelSignIn, modifier = Modifier.heightIn(min = 48.dp), contentPadding = FlushButtonPadding) { Text("Cancel") }
             }
             SignInState.Finishing -> Muted("Finishing sign-in…")
             is SignInState.Failed -> Muted(si.message)
@@ -174,7 +176,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             )
         }
         if (signedInWithOAuth) {
-            TextButton(onClick = vm::signOut, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
+            TextButton(onClick = vm::signOut, modifier = Modifier.heightIn(min = 48.dp), contentPadding = FlushButtonPadding) { Text("Sign out") }
             Text(
                 "To cut the app off completely, also revoke it on discogs.com under Settings → Applications.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -211,13 +213,13 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             }
             SyncState.Idle -> Unit
         }
-        TextButton(onClick = vm::rebuild, enabled = sync !is SyncState.Running && auth is AuthState.SignedIn, modifier = Modifier.heightIn(min = 48.dp)) {
+        TextButton(onClick = vm::rebuild, enabled = sync !is SyncState.Running && auth is AuthState.SignedIn, modifier = Modifier.heightIn(min = 48.dp), contentPadding = FlushButtonPadding) {
             Text("Rebuild library from Discogs")
         }
         if (outboxCounts.pending > 0) Muted("${outboxCounts.pending} ${if (outboxCounts.pending == 1) "change" else "changes"} waiting to sync. They're sent when there's a connection.")
         if (outboxCounts.failed > 0) {
             Muted("${outboxCounts.failed} ${if (outboxCounts.failed == 1) "change was" else "changes were"} refused by Discogs. Open the record to see why.")
-            TextButton(onClick = vm::retrySync, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try them again") }
+            TextButton(onClick = vm::retrySync, modifier = Modifier.heightIn(min = 48.dp), contentPadding = FlushButtonPadding) { Text("Try them again") }
         }
 
         // --- Folders ---
@@ -229,7 +231,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             }
             Spacer(Modifier.height(4.dp))
             var naming by rememberSaveable { mutableStateOf(false) }
-            TextButton(onClick = { naming = true }, enabled = !folderBusy && auth is AuthState.SignedIn, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(onClick = { naming = true }, enabled = !folderBusy && auth is AuthState.SignedIn, modifier = Modifier.heightIn(min = 48.dp), contentPadding = FlushButtonPadding) {
                 Text(if (folderBusy) "Working…" else "New folder")
             }
             if (naming) NameDialog("New folder", if (testOnly) "$SCANNER_TEST_FOLDER " else "", onDismiss = { naming = false }) { naming = false; vm.createFolder(it) }
@@ -238,7 +240,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             if (folders.none { it.name == SCANNER_TEST_FOLDER }) {
                 Muted("New records go into a folder called “$SCANNER_TEST_FOLDER” until you choose otherwise. It doesn't exist yet.")
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = vm::createScannerTestFolder, enabled = !creating, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = vm::createScannerTestFolder, enabled = !creating, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 48.dp), contentPadding = FlushButtonPadding) {
                     Text(if (creating) "Creating…" else "Create “$SCANNER_TEST_FOLDER” folder")
                 }
             } else {
@@ -300,7 +302,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(if (token.checking) "Checking…" else "Save and check") }
             if ((auth as? AuthState.SignedIn)?.source == CredentialSource.Saved) {
-                TextButton(onClick = vm::signOut, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove saved token") }
+                TextButton(onClick = vm::signOut, modifier = Modifier.heightIn(min = 48.dp), contentPadding = FlushButtonPadding) { Text("Remove saved token") }
             }
         }
         token.message?.let { Spacer(Modifier.height(8.dp)); Muted(it) }

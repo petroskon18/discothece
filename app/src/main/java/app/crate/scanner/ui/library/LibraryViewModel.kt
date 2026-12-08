@@ -42,11 +42,15 @@ class LibraryViewModel @Inject constructor(
     dao: LibraryDao,
     private val collection: CollectionRepository,
     private val outbox: app.crate.scanner.data.outbox.OutboxRepository,
+    auth: app.crate.scanner.data.auth.AuthRepository,
     private val colors: CoverColors,
     scanQueue: app.crate.scanner.data.scan.ScanQueue,
 ) : ViewModel() {
     /** Barcodes scanned but not yet added; shown on the library's bottom bar. */
     val crateCount: StateFlow<Int> = scanQueue.count.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** Signed-out and rejected sign-ins get their own empty state instead of "no records". */
+    val auth: StateFlow<app.crate.scanner.data.auth.AuthState> = auth.state
 
     val outboxCounts = outbox.counts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), app.crate.scanner.data.local.OutboxCounts(0, 0))
     val notices = outbox.notices.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

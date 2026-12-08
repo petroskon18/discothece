@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -90,8 +91,9 @@ fun Spine(entry: ShelfEntry, onOpen: (Long) -> Unit, onNeedColor: (Long, String)
     val r = entry.release
     if (entry.argb == null) LaunchedEffect(r.id) { onNeedColor(r.id, r.coverImage) }
     val spec = spineSpec(r.formats)
-    val base = entry.argb?.let { Color(it) } ?: Fallback
-    val ink = if (base.luminance() > 0.45f) Palette.Ink else Palette.Bone
+    val sc = remember(entry.argb) { spineColors(entry.argb?.let { Color(it) } ?: Fallback, Palette.Ink, Palette.Bone) }
+    val base = sc.background
+    val ink = sc.ink
     Box(
         Modifier
             .width(spec.widthDp.dp)

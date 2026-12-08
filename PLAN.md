@@ -127,10 +127,24 @@ Legend: [ ] todo, [x] done, [~] in progress.
 - **Checked on the phone (2026-12-08):** the user signed in themselves in the browser; the app showed "signed in with Discogs · saved on this phone". After a force-stop it restored the sign-in and ran a full pull with OAuth-signed requests. Through OAuth, set the Odelay test copy's rating to 2, then cleared it; Discogs shows 0.
 - **Accept:** the user signs in on the phone themselves ✔; the token fallback still works ✔ (unit-tested, and the token path is unchanged). 86 unit tests pass.
 
-### Phase 9: Polish, design pass, tests
-- [ ] Dark mode, contrast, touch targets, reduce motion, empty/error states
-- [ ] Compose UI tests for the scan queue
-- **Accept:** design review on the phone; all tests pass.
+### Phase 9: Polish, design pass, tests ✔
+- [x] Contrast: all text passes WCAG AA in light and dark. Control borders and empty rating marks failed the 3:1 rule for non-text, so they now use a new `ControlLine` colour (#857A6E: 3.7:1 on paper, 4.1:1 on charcoal). Plain dividers use `outlineVariant`.
+- [x] Spine colours: `spineColors()` picks whichever ink (Ink or Bone) contrasts more with the cover colour, then darkens or lightens the spine in 5% steps until the ink reaches 4.5:1. Pale and mid-grey covers no longer give unreadable spines (3 unit tests).
+- [x] Touch targets: rating marks are 48dp each, and each mark's label reads "Rate n of 5" or "Clear rating". `scripts/a11y.sh` lists clickable nodes under 48dp or without a name.
+  - Spines stay 24dp wide on purpose. That meets the WCAG 2.2 minimum of 24px, the shelf is the design, and Covers view gives large targets.
+- [x] In-column text buttons (Remove, Wantlist, Sign out, Rebuild, New folder, Back) now line up with the text column, still 48dp tall (`FlushButtonPadding`). A rule now separates "Your copy" from the wantlist.
+- [x] Reduce motion: Compose follows the system animator scale, and the record-out-of-sleeve animation checks it.
+- [x] Library states:
+  - Discogs sign-in expired, or not signed in: a "Go to sign-in" empty state.
+  - First pull: "Bringing in your collection".
+  - Offline: "Offline · showing what's on this phone".
+  - A Discogs error: "Discogs had a problem · …".
+- [x] Compose UI tests for the scan queue: 11 tests in `CrateScreenTest`.
+  - The crate screen is split into a stateless `CrateContent` driven by a `CrateActions` interface. The view model implements it; the tests use a fake.
+  - They run on the JVM with Robolectric (4.18.1, phone-sized screen), so nothing is installed on or wiped from the phone (`connectedAndroidTest` would uninstall the app and lose the OAuth sign-in).
+  - Covered: sections and status line, +1, duplicate held back until "Add another copy", the pressing picker (owned pressing first), no-match search/skip, "Add N" counts only ready items, add progress, offline, emptying the crate asks first, typed barcode.
+- [x] Design review on the Pixel 9 in light and dark (switched through the in-app Appearance setting): Library (shelf and covers), Crate, Release, Settings, and offline. `scripts/shot.sh` waits for animations to finish before taking a screenshot.
+- **Accept:** design review on the phone ✔; all 100 unit/UI tests pass ✔.
 
 ### Phase 10: Photo capture + text recognition
 - [ ] Photo mode (centre label / back of sleeve); ML Kit Text Recognition on the device

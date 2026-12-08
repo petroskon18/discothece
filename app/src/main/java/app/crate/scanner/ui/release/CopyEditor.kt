@@ -1,5 +1,6 @@
 package app.crate.scanner.ui.release
 
+import app.crate.scanner.ui.theme.FlushButtonPadding
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -119,7 +121,9 @@ fun Ownership(s: OwnershipState, a: OwnershipActions) {
             )
             if (i < s.copies.lastIndex) HorizontalDivider(color = shelf.rule.copy(alpha = 0.6f))
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(color = colors.outlineVariant)
+        Spacer(Modifier.height(12.dp))
     }
 
     // Wantlist
@@ -140,7 +144,7 @@ fun Ownership(s: OwnershipState, a: OwnershipActions) {
         }
     }
     SyncMarker(s.wantEdit?.error, pending = s.wantEdit != null, onRetry = a::retry, onDiscard = { a.discard(null) })
-    TextButton(onClick = { a.setWanted(s.want == null) }, modifier = Modifier.heightIn(min = 48.dp)) {
+    TextButton(onClick = { a.setWanted(s.want == null) }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = FlushButtonPadding) {
         Text(if (s.want == null) "Add to wantlist" else "Remove from wantlist")
     }
     Spacer(Modifier.height(24.dp))
@@ -200,7 +204,7 @@ private fun CopyBlock(
             Text("Added $it", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         }
         SyncMarker(edit?.error, pending = edit != null, onRetry = a::retry, onDiscard = { a.discard(copy.instanceId) })
-        TextButton(onClick = { confirmRemove = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+        TextButton(onClick = { confirmRemove = true }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = FlushButtonPadding) {
             Text("Remove from collection", color = colors.error)
         }
     }
@@ -218,20 +222,26 @@ private fun CopyBlock(
     }
 }
 
-/** Five small record marks; tap one to rate, tap the current rating again to clear it. */
+/** Five small record marks; tap one to rate, tap the current rating again to clear it. 48dp targets, each named. */
 @Composable
 private fun RatingMarks(rating: Int, onRate: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier.semantics { contentDescription = "Rating"; stateDescription = if (rating > 0) "$rating of 5" else "Not rated" },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("Rating", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, modifier = Modifier.width(132.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "Rating",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.width(112.dp).semantics { stateDescription = if (rating > 0) "$rating of 5" else "Not rated" },
+        )
         for (n in 1..5) {
             val on = n <= rating
             Box(
-                Modifier.size(40.dp, 48.dp)
-                    .clickable(role = Role.Button, onClickLabel = if (rating == n) "Clear rating" else "Rate $n of 5") { onRate(if (rating == n) 0 else n) },
+                Modifier.size(48.dp)
+                    .clickable(role = Role.Button) { onRate(if (rating == n) 0 else n) }
+                    .semantics {
+                        contentDescription = if (rating == n) "Clear rating ($n of 5 now)" else "Rate $n of 5"
+                        selected = on
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(Modifier.size(16.dp)) {

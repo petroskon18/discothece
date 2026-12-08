@@ -65,6 +65,19 @@ fun CrateScreen(onBack: () -> Unit, onScan: () -> Unit, vm: CrateViewModel = hil
     val ui by vm.ui.collectAsStateWithLifecycle()
     val typedMessage by vm.typedMessage.collectAsStateWithLifecycle()
     val search by vm.search.collectAsStateWithLifecycle()
+    CrateContent(ui, typedMessage, search, vm, onBack, onScan)
+}
+
+/** The crate, stateless apart from what's on screen (dialogs, typing): easy to test with a fake [CrateActions]. */
+@Composable
+fun CrateContent(
+    ui: CrateUi,
+    typedMessage: String?,
+    search: SearchSheet?,
+    vm: CrateActions,
+    onBack: () -> Unit,
+    onScan: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     var confirmClear by remember { mutableStateOf(false) }
     var typing by remember { mutableStateOf(false) }
@@ -136,7 +149,7 @@ fun CrateScreen(onBack: () -> Unit, onScan: () -> Unit, vm: CrateViewModel = hil
                     }
                     items(rows, key = { it.scan.id }) { item ->
                         CrateRow(item, ui.work, vm, onPick = { picking = item.scan.id })
-                        HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = colors.outline)
+                        HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = colors.outlineVariant)
                     }
                 }
             }
@@ -218,7 +231,7 @@ private fun SectionHeader(title: String, count: Int, action: @Composable () -> U
 }
 
 @Composable
-private fun CrateRow(item: CrateItem, work: CrateWork, vm: CrateViewModel, onPick: () -> Unit) {
+private fun CrateRow(item: CrateItem, work: CrateWork, vm: CrateActions, onPick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val s = item.scan
     val chosen = item.chosen
@@ -343,7 +356,7 @@ private fun BottomBar(ui: CrateUi, typing: Boolean, onType: () -> Unit, onScan: 
     val adding = ui.work is CrateWork.Adding || ui.count(ScanState.Queued) > 0
     val n = ui.addable.size
     Column {
-        HorizontalDivider(color = colors.outline)
+        HorizontalDivider(color = colors.outlineVariant)
         if (n > 0 || adding) {
             Button(
                 onClick = onAddAll,
