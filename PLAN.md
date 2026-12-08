@@ -76,12 +76,15 @@ Legend: [ ] todo, [x] done, [~] in progress.
 - Untested on device: paging past 100 records (covered by a mock-server test only); saving a token through Settings.
 - **Accept:** browse/search/filter the whole collection on the phone; the user approves the look.
 
-### Phase 5: Scanner + queue
-- [ ] CameraX + ML Kit (EAN-13/8, UPC-A/E), continuous scanning, torch, close-range focus
-- [ ] Haptic + sound; same code within a few seconds is ignored; "+1 copy" action
-- [ ] Room-backed scan queue (saved the moment a code is read); "12 in the crate" counter
-- [ ] Barcode normaliser (UPC-A ↔ EAN-13, strip spaces/dashes) + tests
-- [ ] Debug-only `DEBUG_SCAN` broadcast receiver
+### Phase 5: Scanner + queue [x]
+- [x] CameraX + ML Kit bundled model (EAN-13/8, UPC-A/E), continuous analysis at ~720p, torch, 1.6× zoom so the phone can sit far enough back to focus, tap to focus, screen kept on while scanning
+- [x] Haptic tick + quiet beep (notification stream, so silent mode mutes it; Sound on/off on the scanner, saved). A held sleeve or repeat within 4 s is dropped; a code already in the crate gets a different buzz and an "already in the crate · +1 copy" line
+- [x] Room-backed crate (`scan` table, schema v3, auto-migration), written before any feedback; "12 in the crate" counter; Crate screen with +1 copy / −1 / Remove, "Type a barcode", and "Empty the crate" (confirmed, local only)
+- [x] Barcode normaliser + tests: digits only, UPC-A ≡ EAN-13 with a leading zero (one canonical GTIN-13 key), UPC-E expanded, EAN-8 vs UPC-E settled by the camera's format or the check digit, search variants for Phase 6
+- [x] Debug-only `DEBUG_SCAN` (`--es barcodes "a,b,c"`) and `CLEAR_CRATE` broadcasts, through the same path as the camera. The app must be running (a force-stopped app doesn't get broadcasts)
+- Library has a bottom bar: "Scan records" and "Crate · N"
+- Checked on the phone: 8 injected codes → 5 added, 2 repeats (one a UPC-A of an EAN already in), 1 not a barcode; +1 copy; typed code; crate intact after force-stop
+- **Not yet checked: the live camera.** The camera permission is the user's to grant; then scan a few real records.
 - **Accept:** injected codes appear in the queue; the queue survives the app being killed.
 
 ### Phase 6: Review + batch add + duplicates

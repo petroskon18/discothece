@@ -9,14 +9,15 @@ import androidx.room.TypeConverters
     entities = [
         ReleaseEntity::class, InstanceEntity::class, NoteEntity::class, FolderEntity::class,
         FieldEntity::class, WantEntity::class, SyncMetaEntity::class,
-        ReleaseDetailEntity::class, CoverColorEntity::class,
+        ReleaseDetailEntity::class, CoverColorEntity::class, ScanEntity::class,
     ],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class CrateDatabase : RoomDatabase() {
     abstract fun syncDao(): SyncDao
     abstract fun libraryDao(): LibraryDao
+    abstract fun scanDao(): ScanDao
 }

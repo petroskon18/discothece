@@ -6,6 +6,8 @@ import android.content.Intent
 import app.crate.scanner.data.local.InstanceEntity
 import app.crate.scanner.data.local.LibraryDao
 import app.crate.scanner.data.local.NoteEntity
+import app.crate.scanner.data.scan.ScanQueue
+import app.crate.scanner.data.scan.ScanSource
 import app.crate.scanner.util.L
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +19,11 @@ import javax.inject.Inject
  * Debug-only fixtures, driven by adb:
  *   adb shell am broadcast -a app.crate.scanner.debug.SEED_LOCAL -p app.crate.scanner.debug
  *   adb shell am broadcast -a app.crate.scanner.debug.CLEAR_LOCAL -p app.crate.scanner.debug
+ *   adb shell am broadcast -a app.crate.scanner.debug.DEBUG_SCAN -p app.crate.scanner.debug --es barcodes "5099902987729,0077774600125"
+ *   adb shell am broadcast -a app.crate.scanner.debug.CLEAR_CRATE -p app.crate.scanner.debug
+ *
+ * DEBUG_SCAN feeds codes through the same path as the camera (normaliser, repeat filter, crate),
+ * one after another, so a code listed twice is dropped as a repeat just like a held sleeve.
  *
  * SEED_LOCAL puts local-only "copies" of the wantlist releases into the phone's library so the
  * shelf, folders and copies UI can be checked with an empty Discogs collection. Nothing is sent
@@ -25,6 +32,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class DebugReceiver : BroadcastReceiver() {
     @Inject lateinit var dao: LibraryDao
+    @Inject lateinit var scanQueue: ScanQueue
 
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
@@ -33,6 +41,8 @@ class DebugReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     "app.crate.scanner.debug.SEED_LOCAL" -> seed()
                     "app.crate.scanner.debug.CLEAR_LOCAL" -> clear()
+                    "app.crate.scanner.debug.DEBUG_SCAN" -> scan(intent.getStringExtra("barcodes").orEmpty())
+                    "app.crate.scanner.debug.CLEAR_CRATE" -> { scanQueue.clear(); L.d("CLEAR_CRATE: crate emptied") }
                 }
             } finally {
                 pending.finish()
@@ -62,6 +72,12 @@ class DebugReceiver : BroadcastReceiver() {
             ),
         )
         L.d("SEED_LOCAL: ${copies.size} local test copies across ${folders.size} folders")
+    }
+
+    private suspend fun scan(list: String) {
+        val codes = list.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+        val results = codes.map { scanQueue.record(it, source = ScanSource.Debug)::class.simpleName }
+        L.d("DEBUG_SCAN: ${codes.size} codes -> ${results.groupingBy { it }.eachCount()}")
     }
 
     private suspend fun clear() {

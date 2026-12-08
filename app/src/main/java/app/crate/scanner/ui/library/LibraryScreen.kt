@@ -56,8 +56,15 @@ import app.crate.scanner.ui.theme.CatalogueStyle
 import java.text.NumberFormat
 
 @Composable
-fun LibraryScreen(onOpen: (Long) -> Unit, onOpenSettings: () -> Unit, vm: LibraryViewModel = hiltViewModel()) {
+fun LibraryScreen(
+    onOpen: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
+    onScan: () -> Unit,
+    onOpenCrate: () -> Unit,
+    vm: LibraryViewModel = hiltViewModel(),
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val crateCount by vm.crateCount.collectAsStateWithLifecycle()
     var filtersOpen by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
 
@@ -70,7 +77,7 @@ fun LibraryScreen(onOpen: (Long) -> Unit, onOpenSettings: () -> Unit, vm: Librar
         PullToRefreshBox(
             isRefreshing = ui.sync is SyncState.Running,
             onRefresh = vm::refresh,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
             when {
                 !ui.loaded -> Unit
@@ -111,9 +118,28 @@ fun LibraryScreen(onOpen: (Long) -> Unit, onOpenSettings: () -> Unit, vm: Librar
                 }
             }
         }
+
+        ScanBar(crateCount, onScan, onOpenCrate)
     }
 
     if (filtersOpen) FilterSheet(ui, vm, onDismiss = { filtersOpen = false })
+}
+
+@Composable
+private fun ScanBar(crateCount: Int, onScan: () -> Unit, onOpenCrate: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column {
+        androidx.compose.material3.HorizontalDivider(color = colors.outline)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (crateCount > 0) {
+                TextButton(onClick = onOpenCrate, modifier = Modifier.heightIn(min = 48.dp)) { Text("Crate · $crateCount") }
+            }
+            Spacer(Modifier.weight(1f))
+            androidx.compose.material3.Button(onClick = onScan, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 52.dp)) {
+                Text("Scan records")
+            }
+        }
+    }
 }
 
 @Composable

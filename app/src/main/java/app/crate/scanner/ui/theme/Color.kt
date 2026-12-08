@@ -26,3 +26,13 @@ internal object Palette {
     val Brass = Color(0xFFB08D57)
     val BrassInk = Color(0xFF2A2420)
 }
+
+/** The scanner is always dark, whatever the app theme: the camera picture is the bright part. */
+object ScannerColors {
+    val Panel = Palette.Charcoal
+    val Scrim = Color(0x99181512)
+    val Ink = Palette.Bone
+    val InkSoft = Palette.BoneSoft
+    val Accent = Palette.OxbloodLight
+    val Mark = Palette.Bone
+}

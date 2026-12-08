@@ -10,6 +10,8 @@
             <intent-filter>
                 <action android:name="app.crate.scanner.debug.SEED_LOCAL" />
                 <action android:name="app.crate.scanner.debug.CLEAR_LOCAL" />
+                <action android:name="app.crate.scanner.debug.DEBUG_SCAN" />
+                <action android:name="app.crate.scanner.debug.CLEAR_CRATE" />
             </intent-filter>
         </receiver>
     </application>
