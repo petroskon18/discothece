@@ -1,5 +1,7 @@
 package app.crate.scanner.ui.settings
 
+import app.crate.scanner.ui.common.DiscothecaSignature
+import app.crate.scanner.BuildConfig
 import app.crate.scanner.data.auth.KeySource
 import androidx.compose.foundation.layout.offset
 import app.crate.scanner.ui.theme.FlushButtonPadding
@@ -338,6 +340,10 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             style = MaterialTheme.typography.labelSmall,
             color = colors.onSurfaceVariant,
         )
+        Spacer(Modifier.height(40.dp))
+        DiscothecaSignature(markHeight = 28.dp, nameStyle = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(6.dp))
+        Muted("Version ${BuildConfig.VERSION_NAME}")
         Spacer(Modifier.height(24.dp))
     }
 }

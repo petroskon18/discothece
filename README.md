@@ -1,6 +1,11 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/mark-dark.svg">
+  <img src="art/mark-light.svg" alt="" width="56">
+</picture>
+
 # Discothēcē
 
-*Discothēcē* is built like *bibliothēcē*, a library of books, so it means "a library of records" (in modern Greek, *δισκοθήκη* still means a record collection).
+*Discothēcē* is built like *bibliothēcē*, a library of books, so it means "a library of records" (in modern Greek, *δισκοθήκη* still means a record collection). The mark is its D: a record halfway out of its sleeve, seen from the side.
 
 
 A personal Android app for cataloguing vinyl, CDs and cassettes into your Discogs collection.

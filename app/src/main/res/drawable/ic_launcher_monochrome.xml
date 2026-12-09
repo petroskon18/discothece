@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Single-colour mark for Android 13+ themed icons: grooves and label edge are gaps. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="2.5">
+        <path android:fillColor="#FF000000" android:pathData="M44,26A28,28 0,0 1,44,82L44,78.175A24.175,24.175 0,0 0,44,29.825Z" />
+        <path android:fillColor="#FF000000" android:pathData="M44,31.175A22.825,22.825 0,0 1,44,76.825L44,74.175A20.175,20.175 0,0 0,44,33.825Z" />
+        <path android:fillColor="#FF000000" android:pathData="M44,35.175A18.825,18.825 0,0 1,44,72.825L44,70.175A16.175,16.175 0,0 0,44,37.825Z" />
+        <path android:fillColor="#FF000000" android:pathData="M44,39.175A14.825,14.825 0,0 1,44,68.825L44,64.675A10.675,10.675 0,0 0,44,43.325Z" />
+        <path android:fillColor="#FF000000" android:pathData="M44,44.675A9.325,9.325 0,0 1,44,63.325Z" />
+        <path android:fillColor="#FF000000" android:pathData="M35,26h8.1v56h-8.1z" />
+    </group>
+</vector>

@@ -1,5 +1,6 @@
 package app.crate.scanner.ui.library
 
+import app.crate.scanner.ui.common.DiscothecaSignature
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -378,6 +379,13 @@ private fun EmptyState(scope: Scope) {
 private fun SignInState(rejected: Boolean, onOpenSettings: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp)) {
         item {
+            if (!rejected) {
+                DiscothecaSignature(
+                    markHeight = 40.dp,
+                    nameStyle = MaterialTheme.typography.headlineMedium,
+                )
+                Spacer(Modifier.height(32.dp))
+            }
             Text(
                 if (rejected) "Sign in again" else "Connect your Discogs account",
                 style = MaterialTheme.typography.headlineMedium,

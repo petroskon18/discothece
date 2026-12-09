@@ -232,3 +232,11 @@ Legend: [ ] todo, [x] done, [~] in progress.
   2. Adele spine photo → Choose later → "Choose the record" (3 matches, the owned one flagged).
   3. Skip → Undo kept the 3 candidates.
   4. Add 1 to Scanner Test → release 11929422 added to `Scanner Test` (checked via the API: 21 items) ✔
+
+### Logo
+- [x] Mark: the D of Discothēcē as a record halfway out of its sleeve, seen edge-on (oxblood sleeve = stem, record with three cut grooves = bowl, brass half label). Groove weight 1.35; shifted 2.5 units right in the icon so it looks centred.
+- [x] Launcher icon: adaptive foreground/background with fixed icon colours (`values/icon_colors.xml`, not themed, so the icon doesn't go dark in dark mode) and a single-colour layer for Android 13 themed icons.
+- [x] In the app (`ui/common/Mark.kt`, drawn in theme colours): sign-in screen and a name + version footer in Settings.
+- [x] README mark (`art/mark-light.svg` / `mark-dark.svg`) and `art/icon-512.png` for the GitHub social preview.
+- [x] Checked on the Pixel: splash and the Settings footer in light and dark. The sign-in screen uses the same mark (not shown while signed in); the themed icon follows the phone's own setting.
+- Option pages for the directions considered are in `design/` (not committed).
