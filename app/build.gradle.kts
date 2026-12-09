@@ -63,6 +63,17 @@ android {
             signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // Release-optimised build that installs over the debug app (same ID and debug key, data kept),
+        // for judging smoothness: debug builds of Compose run far slower than what users get.
+        create("benchmark") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            buildConfigField("String", "DEV_TOKEN", "\"${localProps.getProperty("discogs.token", "")}\"")
+            buildConfigField("String", "DISCOGS_CONSUMER_KEY", "\"${localProps.getProperty("discogs.consumerKey", "")}\"")
+            buildConfigField("String", "DISCOGS_CONSUMER_SECRET", "\"${localProps.getProperty("discogs.consumerSecret", "")}\"")
+        }
     }
 
     testOptions {

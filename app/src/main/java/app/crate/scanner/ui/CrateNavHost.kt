@@ -1,6 +1,14 @@
 package app.crate.scanner.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -15,7 +23,14 @@ import app.crate.scanner.ui.settings.SettingsScreen
 @Composable
 fun CrateNavHost() {
     val nav = rememberNavController()
-    NavHost(nav, startDestination = "library") {
+    NavHost(
+        nav,
+        startDestination = "library",
+        enterTransition = Push.enter,
+        exitTransition = Push.exit,
+        popEnterTransition = Push.popEnter,
+        popExitTransition = Push.popExit,
+    ) {
         composable("library") {
             LibraryScreen(
                 onOpen = { nav.navigate("release/$it") },
@@ -42,4 +57,25 @@ fun CrateNavHost() {
             ReleaseScreen(onBack = { nav.popBackStack() })
         }
     }
+}
+
+/**
+ * Screens slide like sheets on a pile instead of the default 700 ms crossfade. The new screen
+ * comes in from the right over the old one, which shifts a little to the left; Back reverses it.
+ * The swipe-back gesture (predictive back) scrubs the pop transition, so the top screen follows
+ * the finger and the library is visible underneath. Opaque screens only, no fading.
+ */
+private object Push {
+    private val decelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f) // Material "emphasized decelerate"
+    private const val MS = 320
+    private fun <T> spec() = tween<T>(MS, easing = decelerate)
+
+    val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition =
+        { slideInHorizontally(spec()) { it } }
+    val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition =
+        { slideOutHorizontally(spec()) { -it / 4 } }
+    val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition =
+        { slideInHorizontally(spec()) { -it / 4 } }
+    val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition =
+        { slideOutHorizontally(spec()) { it } }
 }

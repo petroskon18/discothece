@@ -155,6 +155,11 @@ Legend: [ ] todo, [x] done, [~] in progress.
   - Removing the key also signs out of Discogs, since the tokens were issued to that key.
   - Debug builds keep the developer key from `local.properties`.
 
+### Smoothness pass
+- Measured with `scripts/jank.sh` and `dumpsys gfxinfo` on the Pixel 9 (120 Hz). Scrolling was already smooth everywhere (0–2% janky frames). The hitches were in screen changes.
+- Navigation used the default 700 ms crossfade, which predictive back scrubbed as two half-transparent screens on top of each other. Screens now slide instead (320 ms, emphasized decelerate). Predictive back shrinks the top screen into a card over the live library.
+- Most of the remaining hitch was debug-build overhead: the first frame of swipe-back took ~100 ms in debug and ~22 ms in an optimised build. New `benchmark` build type: release-optimised, but with the debug app ID and key, so it installs over the debug app with data and sign-in kept (`./gradlew :app:installBenchmark`). It has no debug broadcasts; reinstall debug for those.
+
 ### Phase 10: Photo capture + text recognition
 - [ ] Photo mode (centre label / back of sleeve); ML Kit Text Recognition on the device
 
