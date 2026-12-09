@@ -1,0 +1,44 @@
+# Crate Scanner
+
+A personal Android app for cataloguing vinyl, CDs and cassettes into your Discogs collection.
+
+- **Batch barcode scanning.** Scan record after record into a crate, then review the batch: choose the right pressing, search for records Discogs couldn't match, see what you already own, and add everything in one go.
+- **Your Discogs collection on the phone.** Browse it as a shelf of spines or a grid of covers. Search, sort and filter it, and open a release for its tracklist and your copy's details.
+- **Edit your collection.** Move copies between folders, set the rating, edit conditions and notes, remove copies, manage folders and your wantlist. Edits made offline wait on the phone and go out when you're back online.
+- **Safe by default.** Test mode is on until you switch it off in Settings. While it's on, new records go into a `Scanner Test` folder, and edits are limited to folders whose name starts with "Scanner Test".
+
+Discogs is the source of truth. Nothing is sent anywhere except the Discogs API.
+
+## Install
+
+Download `crate-scanner-<version>.apk` from [Releases](../../releases) and open it on your phone. Android will ask you to allow installs from your browser or file manager. The app needs Android 8.0 or later.
+
+## Connect your Discogs account
+
+The app ships **without** a Discogs app key. An OAuth consumer secret can't be kept secret inside an APK, so you register your own Discogs application and use its key:
+
+1. On discogs.com, go to **Settings → Developers → Create an application**. Use any name, and set the callback URL to `crate-scanner://oauth`.
+2. In the app, open **Settings → Your Discogs app key**, paste the **Consumer Key** and **Consumer Secret**, and tap **Save app key**. The key is checked with Discogs, then stored encrypted on the phone with Android Keystore.
+3. Tap **Sign in with Discogs**. You type your password on discogs.com in the browser, never in the app.
+
+Instead of steps 1–3 you can paste a personal access token (**Settings → Developers → Generate token** on discogs.com) under **Personal access token**.
+
+## Build
+
+Needs JDK 21 and the Android SDK.
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+Optional entries in `local.properties`, which git ignores:
+
+```properties
+discogs.token=...            # personal token, used by debug builds only
+discogs.consumerKey=...      # your Discogs app key, used by debug builds only
+discogs.consumerSecret=...
+release.storeFile=/path/to/release.jks
+release.passwordFile=/path/to/release.password
+```
+
+`PLAN.md` has the build plan and the notes from each phase.
