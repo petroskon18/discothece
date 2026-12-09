@@ -13,6 +13,7 @@
                 <action android:name="app.crate.scanner.debug.DEBUG_SCAN" />
                 <action android:name="app.crate.scanner.debug.CLEAR_CRATE" />
                 <action android:name="app.crate.scanner.debug.OFFLINE" />
+                <action android:name="app.crate.scanner.debug.DEBUG_PHOTO" />
             </intent-filter>
         </receiver>
     </application>

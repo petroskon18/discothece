@@ -160,8 +160,26 @@ Legend: [ ] todo, [x] done, [~] in progress.
 - Navigation used the default 700 ms crossfade, which predictive back scrubbed as two half-transparent screens on top of each other. Screens now slide instead (320 ms, emphasized decelerate). Back (button or swipe) lifts the top screen off as a card, Material 3 Expressive style. It gets rounded corners and a shadow, shrinks linearly with the swipe (~0.9 at a typical swipe), keeps shrinking after release, and fades out only in the last quarter, while the library grows from 94%. The regular pop and the predictive pop transitions are identical, because NavHost switches from one to the other when you let go; if they differed, the card would snap.
 - Most of the remaining hitch was debug-build overhead: the first frame of swipe-back took ~100 ms in debug and ~22 ms in an optimised build. New `benchmark` build type: release-optimised, but with the debug app ID and key, so it installs over the debug app with data and sign-in kept (`./gradlew :app:installBenchmark`). It has no debug broadcasts; reinstall debug for those.
 
-### Phase 10: Photo capture + text recognition
-- [ ] Photo mode (centre label / back of sleeve); ML Kit Text Recognition on the device
+### Phase 10: Photo capture + text recognition ✔
+- [x] Photo mode: Scanner → "No barcode? Photograph the label". A label-sized ring to aim with, a shutter, and the torch. CameraX `ImageCapture` at maximum quality, turned upright.
+- [x] ML Kit Text Recognition (bundled Latin model): on the phone, offline, nothing saved or uploaded. The photo is held only while the screen is open.
+- [x] One pass, ~0.3–0.4 s on the Pixel 9.
+  - The first version read each photo turned four ways. On the phone, the v2 model found text at 30°, 45° and 90° by itself, so the four-way read only cost 4× the time.
+  - Lines are grouped by ML Kit's line angle. Sideways and upside-down lines are marked.
+- [x] `LabelText` (pure, 7 tests): tidies whitespace, drops stray marks (fewer than 2 letters or digits) and repeats, and keeps the longer and surer of two overlapping reads. The main text comes first, in reading order.
+- [x] Result screen: the photo, the lines found (monospace), "Take another", and Done.
+- [x] Debug: `DEBUG_PHOTO --es file x.jpg` hands an image from the app's own `files/debug` folder to the open photo screen.
+- **Results on 600 px Discogs images of records in the collection** (real photos are ~6× larger):
+
+  | Image | Read |
+  |---|---|
+  | Ride Lonesome hype sticker | `00881061257776` |
+  | Adele 21 spine | `XLLP 520`, also when turned 30°, 45° or 90° |
+  | Capitol centre label | title, side, speed, all tracks with times, artist |
+  | Mezzanine back | all 11 tracks |
+
+  Script logos ("Capitol") and the tiny curved rim text on CD faces come out as little or nothing; Phase 11 should lean on catalogue numbers and printed text.
+- **Accept:** text read from label and sleeve photos on the phone ✔. Real-record photos: waiting for the user's own shots.
 
 ### Phase 11: Query building + match ranking
 - [ ] Pull out the cat no / label / matrix text; build searches; rank the candidates

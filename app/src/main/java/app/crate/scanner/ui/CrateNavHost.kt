@@ -33,6 +33,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.crate.scanner.ui.library.LibraryScreen
+import app.crate.scanner.ui.photo.PhotoScreen
 import app.crate.scanner.ui.release.ReleaseScreen
 import app.crate.scanner.ui.scan.CrateScreen
 import app.crate.scanner.ui.scan.ScannerScreen
@@ -65,6 +66,7 @@ fun CrateNavHost() {
             ScreenCard {
                 ScannerScreen(
                     onDone = { nav.popBackStack() },
+                    onPhoto = { nav.navigate("photo") },
                     // Scanner -> crate replaces the scanner, so Back from the crate returns to the library.
                     onReview = { nav.navigate("crate") { popUpTo("scan") { inclusive = true } } },
                 )
@@ -78,6 +80,7 @@ fun CrateNavHost() {
                 )
             }
         }
+        composable("photo") { ScreenCard { PhotoScreen(onBack = { nav.popBackStack() }) } }
         composable("settings") { ScreenCard { SettingsScreen(onBack = { nav.popBackStack() }) } }
         composable("release/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
             ScreenCard { ReleaseScreen(onBack = { nav.popBackStack() }) }

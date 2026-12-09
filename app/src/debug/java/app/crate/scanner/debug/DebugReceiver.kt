@@ -7,6 +7,7 @@ import app.crate.scanner.data.local.InstanceEntity
 import app.crate.scanner.data.local.LibraryDao
 import app.crate.scanner.data.local.NoteEntity
 import app.crate.scanner.data.outbox.OutboxScheduler
+import app.crate.scanner.data.photo.PhotoInbox
 import app.crate.scanner.data.remote.SimulatedOffline
 import app.crate.scanner.data.scan.ScanQueue
 import app.crate.scanner.data.scan.ScanSource
@@ -24,6 +25,11 @@ import javax.inject.Inject
  *   adb shell am broadcast -a app.crate.scanner.debug.DEBUG_SCAN -p app.crate.scanner.debug --es barcodes "5099902987729,0077774600125"
  *   adb shell am broadcast -a app.crate.scanner.debug.CLEAR_CRATE -p app.crate.scanner.debug
  *   adb shell am broadcast -a app.crate.scanner.debug.OFFLINE -p app.crate.scanner.debug --ez on true
+ *   adb push label.jpg /sdcard/Android/data/app.crate.scanner.debug/files/debug/
+ *   adb shell am broadcast -a app.crate.scanner.debug.DEBUG_PHOTO -p app.crate.scanner.debug --es file label.jpg
+ *
+ * DEBUG_PHOTO hands an image from the app's own files to the open photo screen, as if the
+ * camera had taken it (the screen must be open: Scanner → "No barcode? Photograph the label").
  *
  * OFFLINE makes every Discogs call fail like a lost connection (without touching the phone's
  * network settings), to check that edits wait in the outbox and go out once it's switched off.
@@ -40,6 +46,7 @@ class DebugReceiver : BroadcastReceiver() {
     @Inject lateinit var dao: LibraryDao
     @Inject lateinit var scanQueue: ScanQueue
     @Inject lateinit var outboxScheduler: OutboxScheduler
+    @Inject lateinit var photoInbox: PhotoInbox
 
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
@@ -49,6 +56,7 @@ class DebugReceiver : BroadcastReceiver() {
                     "app.crate.scanner.debug.SEED_LOCAL" -> seed()
                     "app.crate.scanner.debug.CLEAR_LOCAL" -> clear()
                     "app.crate.scanner.debug.DEBUG_SCAN" -> scan(intent.getStringExtra("barcodes").orEmpty())
+                    "app.crate.scanner.debug.DEBUG_PHOTO" -> photo(context, intent.getStringExtra("file").orEmpty())
                     "app.crate.scanner.debug.CLEAR_CRATE" -> { scanQueue.clear(); L.d("CLEAR_CRATE: crate emptied") }
                     "app.crate.scanner.debug.OFFLINE" -> {
                         SimulatedOffline.on = intent.getBooleanExtra("on", true)
@@ -60,6 +68,14 @@ class DebugReceiver : BroadcastReceiver() {
                 pending.finish()
             }
         }
+    }
+
+    private fun photo(context: Context, name: String) {
+        val dir = context.getExternalFilesDir("debug") ?: return
+        val f = java.io.File(dir, java.io.File(name).name) // no paths outside the app's own folder
+        val bmp = android.graphics.BitmapFactory.decodeFile(f.path)
+        if (bmp == null) { L.w("DEBUG_PHOTO: can't read ${f.name}"); return }
+        L.d("DEBUG_PHOTO: ${f.name} ${bmp.width}x${bmp.height} -> ${if (photoInbox.offer(bmp)) "photo screen" else "dropped"}")
     }
 
     private suspend fun seed() {

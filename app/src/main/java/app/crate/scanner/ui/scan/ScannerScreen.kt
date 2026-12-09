@@ -72,7 +72,7 @@ import java.util.concurrent.Executors
  * Nothing to tap between records.
  */
 @Composable
-fun ScannerScreen(onDone: () -> Unit, onReview: () -> Unit, vm: ScannerViewModel = hiltViewModel()) {
+fun ScannerScreen(onDone: () -> Unit, onReview: () -> Unit, onPhoto: () -> Unit = {}, vm: ScannerViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val ui by vm.ui.collectAsStateWithLifecycle()
     var granted by remember {
@@ -131,7 +131,7 @@ fun ScannerScreen(onDone: () -> Unit, onReview: () -> Unit, vm: ScannerViewModel
                 TopAction(if (ui.sound) "Sound on" else "Sound off") { vm.setSound(!ui.sound) }
             }
         }
-        Panel(ui, onAddCopy = vm::addCopy, onReview = onReview)
+        Panel(ui, onAddCopy = vm::addCopy, onReview = onReview, onPhoto = onPhoto)
     }
 }
 
@@ -211,7 +211,7 @@ private fun TopAction(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Panel(ui: ScannerUi, onAddCopy: (Long) -> Unit, onReview: () -> Unit) {
+private fun Panel(ui: ScannerUi, onAddCopy: (Long) -> Unit, onReview: () -> Unit, onPhoto: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(ScannerColors.Panel).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp)) {
         Text(
             "${ui.count} in the crate",
@@ -250,6 +250,9 @@ private fun Panel(ui: ScannerUi, onAddCopy: (Long) -> Unit, onReview: () -> Unit
             colors = ButtonDefaults.buttonColors(containerColor = ScannerColors.Accent, contentColor = ScannerColors.Panel),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) { Text("Review the crate") }
+        TextButton(onClick = onPhoto, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("No barcode? Photograph the label", color = ScannerColors.Accent)
+        }
     }
 }
 
