@@ -1,4 +1,7 @@
-# Crate Scanner
+# Discothēcē
+
+*Discothēcē* is built like *bibliothēcē*, a library of books, so it means "a library of records" (in modern Greek, *δισκοθήκη* still means a record collection).
+
 
 A personal Android app for cataloguing vinyl, CDs and cassettes into your Discogs collection.
 

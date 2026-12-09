@@ -40,7 +40,7 @@ android {
         versionCode = 3
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "USER_AGENT", "\"CrateScanner/0.1 (personal Android collection app)\"")
+        buildConfigField("String", "USER_AGENT", "\"Discothece/0.2 (personal Android collection app)\"")
         buildConfigField("String", "DEV_TOKEN", "\"\"")
         // No Discogs app key in release builds: users bring their own (Settings), so the public APK holds no secret.
         buildConfigField("String", "DISCOGS_CONSUMER_KEY", "\"\"")

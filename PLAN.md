@@ -12,7 +12,7 @@ Brief: `CLAUDE.md`. Every write to Discogs goes to the `Scanner Test` folder unt
 - Versions: AGP 9.5.3, Kotlin 2.4.21 (Hilt 2.61 can't read 2.5 metadata yet), KSP 2.3.15, Compose BOM 2026.12.00, Hilt 2.61, Room 2.8.5, CameraX 1.7.0, ML Kit barcode 17.3.0 / text-recognition 16.0.1, Retrofit 3.0.0, OkHttp 5.5.1, kotlinx.serialization 1.13.0, Coil 3.7.0, WorkManager 2.12.0, DataStore 1.3.0, Tink 1.24.0.
 - Test device: Pixel 9 over USB. Don't change the phone's system settings (dark mode included). Check light/dark inside the app.
 - The user's Discogs collection was empty when Phase 2 was checked (All = 0). The Phase 4 "real data" preview needs some records first: scanned in Phase 6, or added by the user.
-- User-Agent: `CrateScanner/0.1 (personal Android collection app)`. It doesn't include the user's details.
+- User-Agent: `Discothece/0.2 (personal Android collection app)` (ASCII: headers can't carry ē). It doesn't include the user's details.
 - Development auth: personal token in `local.properties` (`discogs.token=…`, git-ignored), passed in through `BuildConfig` in debug builds only.
 - Folder rename param is not in the docs. We assume `name` (same as create) and check it against the live API.
 
