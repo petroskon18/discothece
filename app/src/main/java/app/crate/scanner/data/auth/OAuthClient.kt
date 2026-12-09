@@ -1,6 +1,5 @@
 package app.crate.scanner.data.auth
 
-import app.crate.scanner.BuildConfig
 import app.crate.scanner.data.remote.DISCOGS_API_BASE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,16 +21,16 @@ class OAuthRefused(val code: Int, message: String) : Exception(message)
  * (User-Agent, rate limiter); these requests carry their own Authorization header.
  */
 @Singleton
-class OAuthClient @Inject constructor(private val client: OkHttpClient) {
-    private val key get() = BuildConfig.DISCOGS_CONSUMER_KEY
-    private val secret get() = BuildConfig.DISCOGS_CONSUMER_SECRET
+class OAuthClient @Inject constructor(private val client: OkHttpClient, private val keys: ConsumerKeys) {
+    private val app: ConsumerKey get() = keys.current ?: throw OAuthRefused(401, "No Discogs app key")
 
-    val configured: Boolean get() = key.isNotBlank() && secret.isNotBlank()
+    val configured: Boolean get() = keys.current != null
 
-    suspend fun requestToken(callback: String): RequestToken {
+    /** Step 1. [with] lets Settings try a pasted key before saving it. */
+    suspend fun requestToken(callback: String, with: ConsumerKey = app): RequestToken {
         val form = call(
             Request.Builder().url(DISCOGS_API_BASE + "oauth/request_token").get(),
-            OAuth1.header(key, secret, callback = callback),
+            OAuth1.header(with.key, with.secret, callback = callback),
         )
         return RequestToken(form.getValue("oauth_token"), form.getValue("oauth_token_secret"))
     }
@@ -42,7 +41,7 @@ class OAuthClient @Inject constructor(private val client: OkHttpClient) {
     suspend fun accessToken(request: RequestToken, verifier: String): Credentials.OAuth {
         val form = call(
             Request.Builder().url(DISCOGS_API_BASE + "oauth/access_token").post(ByteArray(0).toRequestBody()),
-            OAuth1.header(key, secret, token = request.token, tokenSecret = request.secret, verifier = verifier),
+            OAuth1.header(app.key, app.secret, token = request.token, tokenSecret = request.secret, verifier = verifier),
         )
         return Credentials.OAuth(form.getValue("oauth_token"), form.getValue("oauth_token_secret"))
     }

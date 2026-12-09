@@ -146,6 +146,15 @@ Legend: [ ] todo, [x] done, [~] in progress.
 - [x] Design review on the Pixel 9 in light and dark (switched through the in-app Appearance setting): Library (shelf and covers), Crate, Release, Settings, and offline. `scripts/shot.sh` waits for animations to finish before taking a screenshot.
 - **Accept:** design review on the phone ✔; all 100 unit/UI tests pass ✔.
 
+### Release prep (0.1.0)
+- [x] Checked git history and files for secrets and personal info: none. Commit author rewritten to the GitHub noreply address.
+- [x] Release signing: the keystore lives outside the repo (`~/.android/crate-scanner-release.jks`); paths come from git-ignored `local.properties`. R8 shrinking is on.
+- [x] Bring your own Discogs app key:
+  - Release builds carry no consumer key or secret, because an OAuth 1.0a consumer secret can't be hidden inside an APK.
+  - Users register their own Discogs app and paste its key in Settings. The key is checked with a request token, then stored encrypted with Tink and the Keystore.
+  - Removing the key also signs out of Discogs, since the tokens were issued to that key.
+  - Debug builds keep the developer key from `local.properties`.
+
 ### Phase 10: Photo capture + text recognition
 - [ ] Photo mode (centre label / back of sleeve); ML Kit Text Recognition on the device
 

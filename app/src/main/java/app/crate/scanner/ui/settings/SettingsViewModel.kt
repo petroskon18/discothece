@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.crate.scanner.data.auth.AuthRepository
 import app.crate.scanner.data.auth.AuthState
+import app.crate.scanner.data.auth.KeyCheck
+import app.crate.scanner.data.auth.KeySource
 import app.crate.scanner.data.auth.SignInState
 import app.crate.scanner.data.local.FolderEntity
 import app.crate.scanner.data.local.LibraryStats
@@ -44,7 +46,26 @@ class SettingsViewModel @Inject constructor(
 
     val authState: StateFlow<AuthState> = auth.state
     val signIn: StateFlow<SignInState> = auth.signIn
-    val oauthAvailable: Boolean = auth.oauthAvailable
+    val appKey: StateFlow<KeySource?> = auth.appKey
+
+    private val _appKeyUi = MutableStateFlow(TokenUi())
+    val appKeyUi: StateFlow<TokenUi> = _appKeyUi.asStateFlow()
+
+    fun saveAppKey(key: String, secret: String) = viewModelScope.launch {
+        _appKeyUi.value = TokenUi(checking = true)
+        _appKeyUi.value = TokenUi(
+            message = when (auth.saveAppKey(key, secret)) {
+                KeyCheck.Saved -> "Discogs accepted the key. You can sign in now."
+                KeyCheck.Rejected -> "Discogs didn't accept that key and secret. Check both and try again."
+                KeyCheck.Unreachable -> "Couldn't reach Discogs. Nothing was saved."
+            },
+        )
+    }
+
+    fun removeAppKey() = viewModelScope.launch {
+        auth.removeAppKey()
+        _appKeyUi.value = TokenUi(message = "App key removed from this phone.")
+    }
 
     /** Returns the Discogs page to open in a Custom Tab, or null (the reason is in [signIn]). */
     suspend fun beginSignIn(): String? = auth.beginSignIn()

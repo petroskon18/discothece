@@ -77,4 +77,24 @@ class CredentialStore @Inject constructor(
     suspend fun clearPending() {
         dataStore.edit { it.remove(pendingKey) }
     }
+
+    // --- The user's own Discogs app key (bring your own key) ---
+    private val consumerKey = stringPreferencesKey("consumer_key_v1")
+    private val consumerAd = "crate.consumer".toByteArray()
+
+    suspend fun saveConsumer(k: ConsumerKey) = withContext(Dispatchers.IO) {
+        val plain = "${k.key}\n${k.secret}".toByteArray()
+        val blob = Base64.encodeToString(aead.encrypt(plain, consumerAd), Base64.NO_WRAP)
+        dataStore.edit { it[consumerKey] = blob }
+    }
+
+    suspend fun loadConsumer(): ConsumerKey? = withContext(Dispatchers.IO) {
+        val blob = dataStore.data.first()[consumerKey] ?: return@withContext null
+        val parts = aead.decrypt(Base64.decode(blob, Base64.NO_WRAP), consumerAd).decodeToString().split('\n')
+        if (parts.size == 2) ConsumerKey(parts[0], parts[1]) else null
+    }
+
+    suspend fun clearConsumer() {
+        dataStore.edit { it.remove(consumerKey) }
+    }
 }

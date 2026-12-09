@@ -1,5 +1,6 @@
 package app.crate.scanner.ui.settings
 
+import app.crate.scanner.data.auth.KeySource
 import androidx.compose.foundation.layout.offset
 import app.crate.scanner.ui.theme.FlushButtonPadding
 import app.crate.scanner.data.scan.SCANNER_TEST_FOLDER
@@ -90,6 +91,8 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
     val creating by vm.creatingFolder.collectAsStateWithLifecycle()
     val appearance by vm.appearance.collectAsStateWithLifecycle()
     val outboxCounts by vm.outboxCounts.collectAsStateWithLifecycle()
+    val appKey by vm.appKey.collectAsStateWithLifecycle()
+    val appKeyUi by vm.appKeyUi.collectAsStateWithLifecycle()
     val testOnly by vm.testOnly.collectAsStateWithLifecycle()
     val folderMessage by vm.folderMessage.collectAsStateWithLifecycle()
     val folderBusy by vm.folderBusy.collectAsStateWithLifecycle()
@@ -123,7 +126,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
         SectionTitle("Discogs account")
         when (val a = auth) {
             AuthState.Loading -> Muted("Checking your Discogs account…")
-            AuthState.SignedOut -> Muted("Not connected. Add a personal access token below.")
+            AuthState.SignedOut -> Muted("Not connected to Discogs yet.")
             AuthState.Rejected -> Muted("Discogs didn't accept the token. It may have been revoked.")
             is AuthState.Unreachable -> {
                 Muted("Can't reach Discogs right now.")
@@ -160,7 +163,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             is SignInState.Failed -> Muted(si.message)
             SignInState.Idle -> Unit
         }
-        if (!signedInWithOAuth && vm.oauthAvailable && signIn !is SignInState.Finishing) {
+        if (!signedInWithOAuth && appKey != null && signIn !is SignInState.Finishing) {
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = startSignIn,
@@ -175,6 +178,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
                 color = colors.onSurfaceVariant,
             )
         }
+        AppKeySection(appKey, appKeyUi, signedInWithOAuth, vm::saveAppKey, vm::removeAppKey)
         if (signedInWithOAuth) {
             TextButton(onClick = vm::signOut, modifier = Modifier.heightIn(min = 48.dp), contentPadding = FlushButtonPadding) { Text("Sign out") }
             Text(
@@ -411,4 +415,83 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun Muted(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/**
+ * "Bring your own key": release builds carry no Discogs app secret, so the user registers their
+ * own Discogs application and pastes its key here. Hidden when a debug build brings its own.
+ */
+@Composable
+private fun AppKeySection(
+    source: KeySource?,
+    ui: TokenUi,
+    signedInWithOAuth: Boolean,
+    onSave: (String, String) -> Unit,
+    onRemove: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    when (source) {
+        KeySource.Build -> return
+        KeySource.Phone -> {
+            var confirm by remember { mutableStateOf(false) }
+            Spacer(Modifier.height(16.dp))
+            Text("your Discogs app key · saved on this phone", style = CatalogueStyle, color = colors.onSurfaceVariant)
+            TextButton(
+                onClick = { if (signedInWithOAuth) confirm = true else onRemove() },
+                modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = FlushButtonPadding,
+            ) { Text("Remove app key") }
+            if (confirm) {
+                AlertDialog(
+                    onDismissRequest = { confirm = false },
+                    title = { Text("Remove the app key?") },
+                    text = { Text("Your Discogs sign-in was made with this key, so you'll be signed out too. Nothing changes on Discogs.") },
+                    confirmButton = { TextButton(onClick = { confirm = false; onRemove() }) { Text("Remove") } },
+                    dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep") } },
+                )
+            }
+        }
+        null -> {
+            var key by rememberSaveable { mutableStateOf("") }
+            var secret by rememberSaveable { mutableStateOf("") }
+            Spacer(Modifier.height(16.dp))
+            Text("Your Discogs app key", style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+            Spacer(Modifier.height(4.dp))
+            Muted(
+                "Sign-in uses a Discogs app you register yourself, so no shared secret ships inside this app. " +
+                    "On discogs.com go to Settings → Developers → Create an application (any name, callback URL " +
+                    "crate-scanner://oauth), then paste its Consumer Key and Consumer Secret here. " +
+                    "They're checked with Discogs, then stored encrypted on this phone.",
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = key,
+                onValueChange = { key = it },
+                label = { Text("Consumer key") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.small,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = secret,
+                onValueChange = { secret = it },
+                label = { Text("Consumer secret") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.small,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { onSave(key, secret); secret = "" },
+                enabled = key.isNotBlank() && secret.isNotBlank() && !ui.checking,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(if (ui.checking) "Checking…" else "Save app key") }
+        }
+    }
+    ui.message?.let { Spacer(Modifier.height(8.dp)); Muted(it) }
 }

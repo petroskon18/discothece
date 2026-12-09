@@ -19,6 +19,20 @@ android {
         version = release(37) { minorApiLevel = 2 }
     }
 
+    // Release signing: paths come from git-ignored local.properties; without them the release build is unsigned.
+    val releaseStore = localProps.getProperty("release.storeFile")?.let(::file)?.takeIf { it.exists() }
+    val releasePassword = localProps.getProperty("release.passwordFile")?.let(::file)?.takeIf { it.exists() }?.readText()?.trim()
+    signingConfigs {
+        if (releaseStore != null && releasePassword != null) {
+            create("release") {
+                storeFile = releaseStore
+                storePassword = releasePassword
+                keyAlias = "crate-scanner"
+                keyPassword = releasePassword
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "app.crate.scanner"
         minSdk = 26
@@ -28,9 +42,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "USER_AGENT", "\"CrateScanner/0.1 (personal Android collection app)\"")
         buildConfigField("String", "DEV_TOKEN", "\"\"")
-        // OAuth consumer credentials for the registered Discogs app; kept in git-ignored local.properties.
-        buildConfigField("String", "DISCOGS_CONSUMER_KEY", "\"${localProps.getProperty("discogs.consumerKey", "")}\"")
-        buildConfigField("String", "DISCOGS_CONSUMER_SECRET", "\"${localProps.getProperty("discogs.consumerSecret", "")}\"")
+        // No Discogs app key in release builds: users bring their own (Settings), so the public APK holds no secret.
+        buildConfigField("String", "DISCOGS_CONSUMER_KEY", "\"\"")
+        buildConfigField("String", "DISCOGS_CONSUMER_SECRET", "\"\"")
         buildConfigField("String", "OAUTH_CALLBACK", "\"crate-scanner://oauth\"")
     }
 
@@ -39,9 +53,14 @@ android {
             applicationIdSuffix = ".debug"
             // Personal token only in debug builds, never in release.
             buildConfigField("String", "DEV_TOKEN", "\"${localProps.getProperty("discogs.token", "")}\"")
+            // Debug builds can take the developer's Discogs app key from git-ignored local.properties.
+            buildConfigField("String", "DISCOGS_CONSUMER_KEY", "\"${localProps.getProperty("discogs.consumerKey", "")}\"")
+            buildConfigField("String", "DISCOGS_CONSUMER_SECRET", "\"${localProps.getProperty("discogs.consumerSecret", "")}\"")
         }
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

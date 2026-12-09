@@ -34,12 +34,15 @@ sealed interface SignInState {
     data class Failed(val message: String) : SignInState
 }
 
+enum class KeyCheck { Saved, Rejected, Unreachable }
+
 @Singleton
 class AuthRepository @Inject constructor(
     private val store: CredentialStore,
     private val holder: CredentialHolder,
     private val api: DiscogsApi,
     private val oauth: OAuthClient,
+    private val keys: ConsumerKeys,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
     private val mutex = Mutex()
@@ -50,13 +53,17 @@ class AuthRepository @Inject constructor(
 
     private val _signIn = MutableStateFlow<SignInState>(SignInState.Idle)
     val signIn: StateFlow<SignInState> = _signIn.asStateFlow()
-    val oauthAvailable: Boolean get() = oauth.configured
+    /** Which Discogs app key sign-in uses; null means the user still has to add one. */
+    val appKey: StateFlow<KeySource?> = keys.source
 
     init {
         scope.launch { restore() }
     }
 
     private suspend fun restore() = mutex.withLock {
+        runCatching { store.loadConsumer() }
+            .onFailure { L.w("Could not read the saved app key", it) }
+            .getOrNull()?.let(keys::use)
         val saved = runCatching { store.load() }
             .onFailure { L.w("Could not read saved credentials", it) }
             .getOrNull()
@@ -100,7 +107,7 @@ class AuthRepository @Inject constructor(
     /** Step 1: gets a request token and returns the Discogs page to open in the browser. */
     suspend fun beginSignIn(): String? {
         if (!oauth.configured) {
-            _signIn.value = SignInState.Failed("This build has no Discogs app key. Add it to local.properties.")
+            _signIn.value = SignInState.Failed("Add your Discogs app key first.")
             return null
         }
         _signIn.value = SignInState.Starting
@@ -168,6 +175,35 @@ class AuthRepository @Inject constructor(
                     _signIn.value = SignInState.Failed("Lost the connection while finishing sign-in. Try again.")
                 }
             }
+        }
+    }
+
+    /** Tries a pasted app key with Discogs (a request token nobody uses) and saves it only if accepted. */
+    suspend fun saveAppKey(key: String, secret: String): KeyCheck {
+        val candidate = ConsumerKey(key.trim(), secret.trim())
+        if (candidate.key.isEmpty() || candidate.secret.isEmpty()) return KeyCheck.Rejected
+        return try {
+            oauth.requestToken(BuildConfig.OAUTH_CALLBACK, with = candidate)
+            store.saveConsumer(candidate)
+            keys.use(candidate)
+            _signIn.value = SignInState.Idle
+            KeyCheck.Saved
+        } catch (e: OAuthRefused) {
+            L.w("App key refused: ${e.code}")
+            KeyCheck.Rejected
+        } catch (e: IOException) {
+            KeyCheck.Unreachable
+        }
+    }
+
+    /** Forgets the user's app key. Discogs sign-ins were issued to that key, so they go too. */
+    suspend fun removeAppKey() = mutex.withLock {
+        store.clearConsumer()
+        keys.use(null)
+        if (holder.current is Credentials.OAuth) {
+            store.clear()
+            holder.current = null
+            _state.value = AuthState.SignedOut
         }
     }
 
