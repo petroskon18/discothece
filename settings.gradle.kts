@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "discogs-scanner"
+rootProject.name = "discothece"
 include(":app")
