@@ -123,14 +123,14 @@ private object Push {
     // Back (Material 3 Expressive style): the leaving screen shrinks like a card and fades away;
     // the screen underneath grows into place. The swipe-back gesture scrubs this; on release
     // NavHost switches to the regular pop spec, so both must be the same or the card would snap.
-    private const val BACK_MS = 500
+    private const val BACK_MS = 300
 
     val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
         // Linear, because the gesture scrubs it: ~0.9 at the end of a typical swipe (like the
         // platform's back preview), then it keeps shrinking after you let go...
         scaleOut(tween(BACK_MS, easing = LinearEasing), targetScale = 0.75f) +
-            // ...and only fades in the last quarter, so the card's edge stays visible as it falls away.
-            fadeOut(keyframes { durationMillis = BACK_MS; 1f at BACK_MS * 3 / 4; 0f at BACK_MS })
+            // ...and only fades in the last 40%, so the card's edge stays visible as it falls away.
+            fadeOut(keyframes { durationMillis = BACK_MS; 1f at BACK_MS * 3 / 5; 0f at BACK_MS })
     }
     val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         scaleIn(tween(BACK_MS, easing = LinearEasing), initialScale = 0.94f)
