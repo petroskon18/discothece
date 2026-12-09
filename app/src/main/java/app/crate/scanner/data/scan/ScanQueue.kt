@@ -2,6 +2,8 @@ package app.crate.scanner.data.scan
 
 import app.crate.scanner.data.local.ScanDao
 import app.crate.scanner.data.local.ScanEntity
+import app.crate.scanner.data.local.ScanState
+import app.crate.scanner.data.remote.SearchResultDto
 import app.crate.scanner.util.L
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -11,7 +13,12 @@ import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class ScanSource { Camera, Typed, Debug }
+enum class ScanSource { Camera, Typed, Debug, Photo }
+
+/** [ScanEntity.symbology] of an item that came from a label photo rather than a barcode. */
+const val PHOTO = "Photo"
+
+val ScanEntity.isPhoto: Boolean get() = symbology == PHOTO
 
 sealed interface ScanResult {
     /** New code, saved to the crate. */
@@ -61,6 +68,27 @@ class ScanQueue @Inject constructor(private val dao: ScanDao, private val schedu
         L.d("Scan ${b.raw} (${b.symbology}, ${source.name}) -> ${result::class.simpleName}")
         _events.tryEmit(result)
         return result
+    }
+
+    /**
+     * A label photo joins the crate with its candidates. [chosen] is the match the user tapped, so it
+     * is confirmed (Ready); without one the user picks later (Choose), or searches (NoMatch). A photo is
+     * never marked Ready on its own, even with a single candidate.
+     */
+    suspend fun recordPhoto(summary: String, matches: List<SearchResultDto>, chosen: Long?): ScanEntity {
+        val state = photoState(matches.size, chosen)
+        val row = ScanEntity(
+            code = "photo:${System.currentTimeMillis()}:${summary.hashCode()}", raw = summary, symbology = PHOTO,
+            scannedAt = System.currentTimeMillis(), source = ScanSource.Photo.name,
+        )
+        val saved = lock.withLock {
+            val id = dao.insert(row)
+            dao.saveLookup(id, matches.mapIndexed { i, r -> r.toMatch(id, i) }, state, chosen)
+            row.copy(id = id, state = state.name, releaseId = chosen, matchCount = matches.size)
+        }
+        L.d("Photo '$summary' -> crate as $state (${matches.size} candidates)")
+        _events.tryEmit(ScanResult.Added(saved))
+        return saved
     }
 
     suspend fun addCopy(id: Long) = dao.addCopy(id)

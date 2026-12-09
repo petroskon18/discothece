@@ -122,4 +122,13 @@ class LabelMatchTest {
         assertEquals(1L, ranked.first().result.id)
         assertEquals("Barcode matches", ranked.first().reasons.first())
     }
+
+    @Test fun aPhotoIsNamedInTheCrateByItsCatnoElseItsWords() {
+        val spine = listOf(l("XLLP 520", 0.78f))
+        assertEquals("XLLP 520", LabelClues.of(spine).summary(spine))
+        assertEquals("BECK RIDE LONESOME", LabelClues.of(rideLonesomeLabel).summary(rideLonesomeLabel))
+        val none = listOf(l("e det", 0.4f))
+        assertEquals("e det", LabelClues.of(none).summary(none))
+        assertEquals("Label photo", LabelClues.of(emptyList()).summary(emptyList()))
+    }
 }

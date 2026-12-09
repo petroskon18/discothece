@@ -80,6 +80,14 @@ import coil3.compose.AsyncImage
 import app.crate.scanner.ui.theme.CatalogueStyle
 import app.crate.scanner.ui.theme.ScannerColors
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * No barcode: photograph the centre label or the back of the sleeve and read its text on the
@@ -88,18 +96,22 @@ import kotlinx.coroutines.launch
 @Composable
 fun PhotoScreen(onBack: () -> Unit, vm: PhotoViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    var note by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(vm) {
+        vm.added.collectLatest { note = it; delay(5_000); note = null }
+    }
     Column(Modifier.fillMaxSize().background(ScannerColors.Panel)) {
         when (val s = state) {
-            PhotoState.Aiming -> Aim(onBack, onPhoto = vm::read)
-            is PhotoState.Reading -> Result(s.photo, null, null, null, failed = false, onRetake = vm::retake, onDone = onBack)
-            is PhotoState.Read -> Result(s.photo, s.lines, s.millis, s.matches, failed = false, onRetake = vm::retake, onDone = onBack)
-            is PhotoState.Failed -> Result(s.photo, null, null, null, failed = true, onRetake = vm::retake, onDone = onBack)
+            PhotoState.Aiming -> Aim(onBack, note, onPhoto = vm::read)
+            is PhotoState.Reading -> Result(s.photo, null, null, null, null, failed = false, onChoose = {}, onAdd = {}, onRetake = vm::retake, onDone = onBack)
+            is PhotoState.Read -> Result(s.photo, s.lines, s.millis, s.matches, s.chosen, failed = false, onChoose = vm::choose, onAdd = vm::addToCrate, onRetake = vm::retake, onDone = onBack)
+            is PhotoState.Failed -> Result(s.photo, null, null, null, null, failed = true, onChoose = {}, onAdd = {}, onRetake = vm::retake, onDone = onBack)
         }
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.Aim(onBack: () -> Unit, onPhoto: (Bitmap) -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.Aim(onBack: () -> Unit, note: String?, onPhoto: (Bitmap) -> Unit) {
     val context = LocalContext.current
     val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     var capture by remember { mutableStateOf<ImageCapture?>(null) }
@@ -140,8 +152,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.Aim(onBack: () -> Uni
         Text("Photograph the label", style = MaterialTheme.typography.headlineMedium, color = ScannerColors.Ink, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(4.dp))
         Text(
-            "Fill the circle with the centre label, or photograph the back of the sleeve. Hold still; glare hides text.",
-            style = MaterialTheme.typography.bodyMedium, color = ScannerColors.InkSoft, modifier = Modifier.fillMaxWidth(),
+            note ?: "Fill the circle with the centre label, or photograph the back of the sleeve. Hold still; glare hides text.",
+            style = MaterialTheme.typography.bodyMedium, color = if (note != null) ScannerColors.Accent else ScannerColors.InkSoft,
+            modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         )
         Spacer(Modifier.height(16.dp))
         Shutter(enabled = capture != null && !busy) {
@@ -223,8 +236,8 @@ private fun Shutter(enabled: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun Result(
-    photo: Bitmap, lines: List<FoundLine>?, millis: Long?, matches: MatchResult?, failed: Boolean,
-    onRetake: () -> Unit, onDone: () -> Unit,
+    photo: Bitmap, lines: List<FoundLine>?, millis: Long?, matches: MatchResult?, chosen: Long?, failed: Boolean,
+    onChoose: (Long) -> Unit, onAdd: () -> Unit, onRetake: () -> Unit, onDone: () -> Unit,
 ) {
     val image = remember(photo) { photo.asImageBitmap() }
     val found = (matches as? MatchResult.Matches)?.matches.orEmpty()
@@ -259,7 +272,7 @@ private fun Result(
                         failed || lines?.isEmpty() == true -> "Try more light, less glare, and hold the phone a little further away so the text is sharp."
                         lines == null -> "On the phone; nothing is uploaded."
                         matches == null -> "Read on the phone in $readSeconds s. Looking for the catalogue number and names."
-                        found.isNotEmpty() -> "Most likely first. Read on the phone in $readSeconds s."
+                        found.isNotEmpty() -> "Most likely first. Tap the right one and add it to the crate, or add it and choose later."
                         matches is MatchResult.NothingToSearch -> "Nothing in the text looked like a catalogue number or a name. Try the catalogue number on the spine or the label."
                         matches is MatchResult.Offline -> "No connection. The text is below; try again when you're online."
                         matches is MatchResult.SignedOut -> "Sign in to Discogs in Settings to search."
@@ -270,7 +283,7 @@ private fun Result(
                 )
                 Spacer(Modifier.height(16.dp))
             }
-            items(found, key = { it.result.id }) { m -> PhotoMatchRow(m) }
+            items(found, key = { it.result.id }) { m -> PhotoMatchRow(m, selected = m.result.id == chosen) { onChoose(m.result.id) } }
             if (!lines.isNullOrEmpty()) {
                 item {
                     Spacer(Modifier.height(if (found.isEmpty()) 0.dp else 24.dp))
@@ -293,19 +306,38 @@ private fun Result(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Until the search is done, retaking is the only move; then adding is the main one.
+            val canAdd = lines != null && (lines.isEmpty() || matches != null) && !failed
+            if (canAdd) {
+                OutlinedButton(
+                    onClick = onRetake,
+                    shape = MaterialTheme.shapes.small,
+                    border = BorderStroke(1.dp, ScannerColors.InkSoft),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                ) { Text("Take another", color = ScannerColors.Ink) }
+            }
             Button(
-                onClick = onRetake,
+                onClick = if (canAdd) onAdd else onRetake,
                 shape = MaterialTheme.shapes.small,
                 colors = ButtonDefaults.buttonColors(containerColor = ScannerColors.Accent, contentColor = ScannerColors.Panel),
                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-            ) { Text("Take another") }
+            ) {
+                Text(
+                    when {
+                        !canAdd -> "Take another"
+                        chosen != null -> "Add to crate"
+                        found.isNotEmpty() -> "Choose later"
+                        else -> "Search later"
+                    },
+                )
+            }
         }
     }
 }
 
-/** One candidate release. Choosing it comes with the review-queue flow (Phase 12). */
+/** One candidate release; tapping picks it (tap again to unpick). */
 @Composable
-private fun PhotoMatchRow(m: RankedMatch) {
+private fun PhotoMatchRow(m: RankedMatch, selected: Boolean, onClick: () -> Unit) {
     val r = m.result
     val (artist, title) = splitSearchTitle(r.title)
     val details = listOf(
@@ -314,7 +346,13 @@ private fun PhotoMatchRow(m: RankedMatch) {
         r.country.orEmpty(),
         r.yearInt().takeIf { it > 0 }?.toString().orEmpty(),
     ).filter { it.isNotBlank() }.joinToString(" · ")
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraSmall)
+            .background(if (selected) ScannerColors.Ink.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+    ) {
         Box(Modifier.size(64.dp).clip(MaterialTheme.shapes.extraSmall).background(ScannerColors.InkSoft.copy(alpha = 0.2f))) {
             if (r.thumb.isNotBlank()) AsyncImage(model = r.thumb, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }

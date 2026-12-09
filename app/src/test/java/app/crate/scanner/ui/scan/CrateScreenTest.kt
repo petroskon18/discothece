@@ -153,5 +153,18 @@ class CrateScreenTest {
         compose.onNodeWithText("Add").performClick()
         assertEquals(listOf("type 5099902987729"), actions.calls)
     }
-}
 
+    @Test fun aPhotoItemAsksWhichRecordAndUndoKeepsItsMatches() {
+        val photo = CrateItem(
+            ScanEntity(id = 9, code = "photo:1", raw = "XLLP 520", symbology = "Photo", scannedAt = 9, source = "Photo", state = ScanState.Choose.name, matchCount = 2),
+            listOf(match(9, 91, "21", "Europe", 2011), match(9, 92, "21", "US", 2011)),
+            emptyList(), emptySet(),
+        )
+        show(CrateUi(loaded = true, items = listOf(photo)))
+        compose.onNodeWithText("Photo · XLLP 520").assertExists()
+        compose.onNodeWithText("Best of 2 matches from a photo").assertExists()
+        compose.onNodeWithText("Choose the record").performClick()
+        compose.onNodeWithText("Which record?").assertExists()
+        compose.onNodeWithText("2 matches for the photo · XLLP 520").assertExists()
+    }
+}

@@ -92,6 +92,11 @@ class CrateProcessor @Inject constructor(
     }
 
     private suspend fun lookUp(scan: ScanEntity) {
+        if (scan.isPhoto) {
+            // Its candidates came from the photo; there is no barcode to look up. Back to choosing.
+            scans.setLookup(scan.id, photoState(scan.matchCount, null).name, null, scan.matchCount)
+            return
+        }
         val b = Barcode.normalize(scan.raw, runCatching { Symbology.valueOf(scan.symbology) }.getOrDefault(Symbology.Unknown))
         if (b == null) {
             scans.saveLookup(scan.id, emptyList(), ScanState.NoMatch, null)

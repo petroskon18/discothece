@@ -17,6 +17,11 @@ data class Clues(
     val words: Set<String>,
 ) {
     val isEmpty get() = barcodes.isEmpty() && catnos.isEmpty() && queries.isEmpty()
+
+    /** A few words that identify the photo in the crate: its catalogue number if it has one. */
+    fun summary(lines: List<FoundLine>): String =
+        (catnos.firstOrNull() ?: barcodes.firstOrNull() ?: queries.getOrNull(1) ?: queries.firstOrNull() ?: lines.firstOrNull()?.text ?: "Label photo")
+            .let { if (it.length > 40) it.take(39).trimEnd() + "…" else it }
 }
 
 object LabelClues {

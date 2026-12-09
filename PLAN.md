@@ -210,5 +210,25 @@ Legend: [ ] todo, [x] done, [~] in progress.
 
 - **Accept:** a photo's text finds and ranks the right release for labels, spines and sleeve backs ✔. Track-list-only photos need sharper (real camera) shots.
 
-### Phase 12: Confirm flow in the review queue
-- [ ] Photo items join the review queue; the user always confirms the match
+### Phase 12: Confirm flow in the review queue ✔
+- [x] Photo result screen: tap a match to pick it (tap again to unpick).
+  - **Add to crate**: the item goes in Ready. The tap is the confirmation.
+  - **Choose later**: the item goes in as Choose, with all candidates.
+  - **Search later** (nothing found, offline, signed out): the item goes in as NoMatch, for "Search Discogs" in the crate.
+  - The camera comes back with a note ("The Dark Side Of The Moon is in the crate"), ready for the next record.
+- [x] `ScanQueue.recordPhoto` saves the item and its ranked candidates to Room in one go, so nothing is lost if the app is killed.
+  - Code `photo:…`, symbology `Photo`, source `Photo`.
+  - Named by its catalogue number, else its surest words.
+- [x] `photoState`: a photo item is Ready only when the user picked the match, even with a single candidate.
+- [x] A photo item never goes through the barcode lookup. Undo after Skip (and the processor, as a safeguard) puts its photo candidates back instead of wiping them.
+- [x] Crate wording for photo items:
+  - "Best of N matches from a photo", "Photo · XLLP 520";
+  - "Choose the record" / "Other matches";
+  - the picker asks "Which record?".
+  Duplicate detection, +1 copy, manual search and Add all work as for barcodes.
+- [x] Tests: `photoState`, the crate name, and a Robolectric crate test for a photo item and its picker (124 in all).
+- **Accept (on the phone):**
+  1. Dark Side CD photo → picked CDP 7460012 → Add to crate → Ready.
+  2. Adele spine photo → Choose later → "Choose the record" (3 matches, the owned one flagged).
+  3. Skip → Undo kept the 3 candidates.
+  4. Add 1 to Scanner Test → release 11929422 added to `Scanner Test` (checked via the API: 21 items) ✔

@@ -130,4 +130,11 @@ class CrateLogicTest {
         assertTrue("release_title" !in q)
         assertEquals("release", q["type"])
     }
+
+    @Test fun aPhotoIsReadyOnlyWhenTheUserPickedTheMatch() {
+        assertEquals(ScanState.Ready, photoState(3, chosen = 21L))
+        // Even a single candidate waits for the user.
+        assertEquals(ScanState.Choose, photoState(1, chosen = null))
+        assertEquals(ScanState.NoMatch, photoState(0, chosen = null))
+    }
 }

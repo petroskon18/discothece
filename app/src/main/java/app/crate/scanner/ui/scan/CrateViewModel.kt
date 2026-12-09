@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import app.crate.scanner.data.scan.isPhoto
+import app.crate.scanner.data.scan.photoState
 import javax.inject.Inject
 
 data class CrateItem(
@@ -125,6 +127,12 @@ class CrateViewModel @Inject constructor(
     /** Undo a skip, or try a barcode that wasn't found again. */
     override fun lookUpAgain(scanId: Long) {
         viewModelScope.launch {
+            val scan = dao.byId(scanId) ?: return@launch
+            if (scan.isPhoto) {
+                // No barcode to look up: undoing a skip puts its photo candidates back to choose from.
+                dao.setLookup(scanId, photoState(scan.matchCount, null).name, null, scan.matchCount)
+                return@launch
+            }
             dao.setLookup(scanId, ScanState.Pending.name, null, 0)
             scheduler.kick()
         }

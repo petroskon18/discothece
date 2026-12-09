@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.crate.scanner.data.local.ScanMatchEntity
 import app.crate.scanner.data.local.ScanState
 import app.crate.scanner.data.scan.CrateWork
+import app.crate.scanner.data.scan.isPhoto
 import app.crate.scanner.data.scan.SCANNER_TEST_FOLDER
 import app.crate.scanner.ui.library.BrassLabel
 import app.crate.scanner.ui.theme.CatalogueStyle
@@ -247,12 +248,15 @@ private fun CrateRow(item: CrateItem, work: CrateWork, vm: CrateActions, onPick:
                     // Pressings of one barcode are nearly always the same album: name it, then say how many.
                     Text(first.title, style = MaterialTheme.typography.titleMedium, color = colors.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(first.artist, style = MaterialTheme.typography.bodyMedium, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${item.matches.size} pressings share this barcode", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    Text(
+                        if (s.isPhoto) "Best of ${item.matches.size} ${plural(item.matches.size, "match")} from a photo" else "${item.matches.size} pressings share this barcode",
+                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    )
                 } else {
                     Text(
                         when (item.state) {
                             ScanState.Choose -> "${item.matches.size} pressings share this barcode"
-                            ScanState.NoMatch -> "Not on Discogs under this barcode"
+                            ScanState.NoMatch -> if (s.isPhoto) "Nothing found from the photo" else "Not on Discogs under this barcode"
                             ScanState.Pending -> if (work == CrateWork.Offline) "Waiting for a connection" else "Looking up…"
                             ScanState.Skipped -> "Skipped"
                             else -> s.error ?: ""
@@ -262,6 +266,7 @@ private fun CrateRow(item: CrateItem, work: CrateWork, vm: CrateActions, onPick:
                 }
                 Text(
                     buildString {
+                        if (s.isPhoto) append("Photo · ")
                         append(s.raw)
                         if (s.copies > 1) append(" · ${s.copies} copies")
                         if (item.state == ScanState.Queued && s.addedCount > 0) append(" · ${s.addedCount} of ${s.copies} added")
@@ -287,7 +292,7 @@ private fun CrateRow(item: CrateItem, work: CrateWork, vm: CrateActions, onPick:
         FlowRow(Modifier.fillMaxWidth().padding(start = 58.dp), horizontalArrangement = Arrangement.Start) {
             when (item.state) {
                 ScanState.Choose -> {
-                    Action("Choose pressing", onPick)
+                    Action(if (s.isPhoto) "Choose the record" else "Choose pressing", onPick)
                     Action("Skip", muted = true) { vm.skip(s.id) }
                 }
                 ScanState.NoMatch -> {
@@ -297,7 +302,7 @@ private fun CrateRow(item: CrateItem, work: CrateWork, vm: CrateActions, onPick:
                 ScanState.Ready -> {
                     val duplicateOnHold = item.owned && !s.addOwned
                     if (duplicateOnHold) Action("Add another copy") { vm.addAnotherCopy(s.id) }
-                    if (item.matches.size > 1) Action("Other pressings", onPick)
+                    if (item.matches.size > 1) Action(if (s.isPhoto) "Other matches" else "Other pressings", onPick)
                     if (!duplicateOnHold) {
                         Action("+1") { vm.addCopy(s.id) }
                         if (s.copies > 1) Action("−1") { vm.removeCopy(s.id) }
@@ -391,9 +396,14 @@ private fun PressingPicker(item: CrateItem, onChoose: (Long) -> Unit, onSearch: 
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.background) {
         Column(Modifier.padding(horizontal = 24.dp)) {
-            Text("Which pressing?", style = MaterialTheme.typography.headlineMedium, color = colors.onBackground)
+            val photo = item.scan.isPhoto
+            Text(if (photo) "Which record?" else "Which pressing?", style = MaterialTheme.typography.headlineMedium, color = colors.onBackground)
             Text(
-                if (filter.isBlank()) "${item.matches.size} releases share ${item.scan.raw}" else "${shown.size} of ${item.matches.size} · ${item.scan.raw}",
+                when {
+                    filter.isNotBlank() -> "${shown.size} of ${item.matches.size} · ${item.scan.raw}"
+                    photo -> "${item.matches.size} ${plural(item.matches.size, "match")} for the photo · ${item.scan.raw}"
+                    else -> "${item.matches.size} releases share ${item.scan.raw}"
+                },
                 style = CatalogueStyle, color = colors.onSurfaceVariant,
             )
             if (item.matches.size > 6) {
@@ -509,4 +519,4 @@ internal fun matchesFilter(m: ScanMatchEntity, filter: String): Boolean {
     return words.all { it in hay }
 }
 
-private fun plural(n: Int, word: String) = if (n == 1) word else word + "s"
+private fun plural(n: Int, word: String) = if (n == 1) word else if (word.endsWith("ch")) word + "es" else word + "s"

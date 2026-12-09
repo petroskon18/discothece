@@ -111,3 +111,10 @@ suspend fun addCopies(
 }
 
 fun parseBaseline(s: String?): Set<Long>? = s?.split(',')?.mapNotNull { it.trim().toLongOrNull() }?.toSet()
+
+/** Where a photo item starts in the crate: only the user's own choice makes it Ready. */
+fun photoState(candidates: Int, chosen: Long?): ScanState = when {
+    chosen != null -> ScanState.Ready
+    candidates > 0 -> ScanState.Choose
+    else -> ScanState.NoMatch
+}
