@@ -15,7 +15,7 @@ Discogs is the source of truth. Nothing is sent anywhere except the Discogs API;
 
 ## Install
 
-Download `crate-scanner-<version>.apk` from [Releases](../../releases) and open it on your phone. Android will ask you to allow installs from your browser or file manager. The app needs Android 8.0 or later on an ARM phone (nearly all are; emulators and x86 Chromebooks are left out to keep the download small).
+Download `discothece-<version>.apk` (`crate-scanner-<version>.apk` up to 0.2.0) from [Releases](../../releases) and open it on your phone. Android will ask you to allow installs from your browser or file manager. The app needs Android 8.0 or later on an ARM phone (nearly all are; emulators and x86 Chromebooks are left out to keep the download small).
 
 ## Connect your Discogs account
 

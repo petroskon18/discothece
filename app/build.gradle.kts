@@ -37,8 +37,8 @@ android {
         applicationId = "app.crate.scanner"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "USER_AGENT", "\"Discothece/0.2 (personal Android collection app)\"")
         buildConfigField("String", "DEV_TOKEN", "\"\"")
