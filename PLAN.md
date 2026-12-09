@@ -157,7 +157,7 @@ Legend: [ ] todo, [x] done, [~] in progress.
 
 ### Smoothness pass
 - Measured with `scripts/jank.sh` and `dumpsys gfxinfo` on the Pixel 9 (120 Hz). Scrolling was already smooth everywhere (0–2% janky frames). The hitches were in screen changes.
-- Navigation used the default 700 ms crossfade, which predictive back scrubbed as two half-transparent screens on top of each other. Screens now slide instead (320 ms, emphasized decelerate). Predictive back shrinks the top screen into a card over the live library.
+- Navigation used the default 700 ms crossfade, which predictive back scrubbed as two half-transparent screens on top of each other. Screens now slide instead (320 ms, emphasized decelerate). Back (button or swipe) lifts the top screen off as a card, Material 3 Expressive style. It gets rounded corners and a shadow, shrinks linearly with the swipe (~0.9 at a typical swipe), keeps shrinking after release, and fades out only in the last quarter, while the library grows from 94%. The regular pop and the predictive pop transitions are identical, because NavHost switches from one to the other when you let go; if they differed, the card would snap.
 - Most of the remaining hitch was debug-build overhead: the first frame of swipe-back took ~100 ms in debug and ~22 ms in an optimised build. New `benchmark` build type: release-optimised, but with the debug app ID and key, so it installs over the debug app with data and sign-in kept (`./gradlew :app:installBenchmark`). It has no debug broadcasts; reinstall debug for those.
 
 ### Phase 10: Photo capture + text recognition
