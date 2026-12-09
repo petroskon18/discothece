@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.crate.scanner.data.photo.FoundLine
+import app.crate.scanner.data.photo.LabelMatcher
 import app.crate.scanner.data.photo.LabelReader
+import app.crate.scanner.data.photo.MatchResult
 import app.crate.scanner.data.photo.PhotoInbox
 import app.crate.scanner.util.L
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -18,7 +20,8 @@ import javax.inject.Inject
 sealed interface PhotoState {
     data object Aiming : PhotoState
     data class Reading(val photo: Bitmap) : PhotoState
-    data class Read(val photo: Bitmap, val lines: List<FoundLine>, val millis: Long) : PhotoState
+    /** [matches] is null while Discogs is being searched. */
+    data class Read(val photo: Bitmap, val lines: List<FoundLine>, val millis: Long, val matches: MatchResult? = null) : PhotoState
     data class Failed(val photo: Bitmap) : PhotoState
 }
 
@@ -26,6 +29,7 @@ sealed interface PhotoState {
 @HiltViewModel
 class PhotoViewModel @Inject constructor(
     private val reader: LabelReader,
+    private val matcher: LabelMatcher,
     inbox: PhotoInbox,
 ) : ViewModel() {
     private val _state = MutableStateFlow<PhotoState>(PhotoState.Aiming)
@@ -40,10 +44,14 @@ class PhotoViewModel @Inject constructor(
         job?.cancel()
         _state.value = PhotoState.Reading(photo)
         job = viewModelScope.launch {
-            _state.value = runCatching { reader.read(photo) }.fold(
-                onSuccess = { PhotoState.Read(photo, it.lines, it.millis) },
-                onFailure = { L.w("Label read failed", it); PhotoState.Failed(photo) },
-            )
+            val read = runCatching { reader.read(photo) }.getOrElse {
+                L.w("Label read failed", it)
+                _state.value = PhotoState.Failed(photo)
+                return@launch
+            }
+            val shown = PhotoState.Read(photo, read.lines, read.millis)
+            _state.value = shown
+            _state.value = shown.copy(matches = matcher.find(read.lines))
         }
     }
 

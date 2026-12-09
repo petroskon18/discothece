@@ -70,6 +70,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.crate.scanner.data.photo.FoundLine
+import androidx.compose.ui.text.style.TextOverflow
+import app.crate.scanner.data.photo.MatchResult
+import app.crate.scanner.data.photo.RankedMatch
+import app.crate.scanner.data.scan.splitSearchTitle
+import app.crate.scanner.data.scan.yearInt
+import app.crate.scanner.data.sync.stripDisambiguation
+import coil3.compose.AsyncImage
 import app.crate.scanner.ui.theme.CatalogueStyle
 import app.crate.scanner.ui.theme.ScannerColors
 import kotlinx.coroutines.launch
@@ -84,9 +91,9 @@ fun PhotoScreen(onBack: () -> Unit, vm: PhotoViewModel = hiltViewModel()) {
     Column(Modifier.fillMaxSize().background(ScannerColors.Panel)) {
         when (val s = state) {
             PhotoState.Aiming -> Aim(onBack, onPhoto = vm::read)
-            is PhotoState.Reading -> Result(s.photo, null, null, failed = false, onRetake = vm::retake, onDone = onBack)
-            is PhotoState.Read -> Result(s.photo, s.lines, s.millis, failed = false, onRetake = vm::retake, onDone = onBack)
-            is PhotoState.Failed -> Result(s.photo, null, null, failed = true, onRetake = vm::retake, onDone = onBack)
+            is PhotoState.Reading -> Result(s.photo, null, null, null, failed = false, onRetake = vm::retake, onDone = onBack)
+            is PhotoState.Read -> Result(s.photo, s.lines, s.millis, s.matches, failed = false, onRetake = vm::retake, onDone = onBack)
+            is PhotoState.Failed -> Result(s.photo, null, null, null, failed = true, onRetake = vm::retake, onDone = onBack)
         }
     }
 }
@@ -215,8 +222,13 @@ private fun Shutter(enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Result(photo: Bitmap, lines: List<FoundLine>?, millis: Long?, failed: Boolean, onRetake: () -> Unit, onDone: () -> Unit) {
+private fun Result(
+    photo: Bitmap, lines: List<FoundLine>?, millis: Long?, matches: MatchResult?, failed: Boolean,
+    onRetake: () -> Unit, onDone: () -> Unit,
+) {
     val image = remember(photo) { photo.asImageBitmap() }
+    val found = (matches as? MatchResult.Matches)?.matches.orEmpty()
+    val readSeconds = "%.1f".format((millis ?: 0) / 1000f)
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             TopAction("Done", onDone)
@@ -234,8 +246,10 @@ private fun Result(photo: Bitmap, lines: List<FoundLine>?, millis: Long?, failed
                         failed -> "Couldn't read this photo"
                         lines == null -> "Reading the text…"
                         lines.isEmpty() -> "No text found"
-                        lines.size == 1 -> "1 line found"
-                        else -> "${lines.size} lines found"
+                        matches == null -> "Searching Discogs…"
+                        found.size == 1 -> "1 possible match"
+                        found.isNotEmpty() -> "${found.size} possible matches"
+                        else -> "No match found"
                     },
                     style = MaterialTheme.typography.headlineMedium, color = ScannerColors.Ink,
                 )
@@ -244,11 +258,25 @@ private fun Result(photo: Bitmap, lines: List<FoundLine>?, millis: Long?, failed
                     when {
                         failed || lines?.isEmpty() == true -> "Try more light, less glare, and hold the phone a little further away so the text is sharp."
                         lines == null -> "On the phone; nothing is uploaded."
-                        else -> "Read on the phone in ${"%.1f".format((millis ?: 0) / 1000f)} s. Lines that were sideways or upside down are marked."
+                        matches == null -> "Read on the phone in $readSeconds s. Looking for the catalogue number and names."
+                        found.isNotEmpty() -> "Most likely first. Read on the phone in $readSeconds s."
+                        matches is MatchResult.NothingToSearch -> "Nothing in the text looked like a catalogue number or a name. Try the catalogue number on the spine or the label."
+                        matches is MatchResult.Offline -> "No connection. The text is below; try again when you're online."
+                        matches is MatchResult.SignedOut -> "Sign in to Discogs in Settings to search."
+                        matches is MatchResult.Problem -> "Discogs answered ${matches.code}. Try again in a moment."
+                        else -> "Discogs has nothing for this text. A sharper photo, or the catalogue number on the spine, may do better."
                     },
                     style = MaterialTheme.typography.bodyMedium, color = ScannerColors.InkSoft,
                 )
                 Spacer(Modifier.height(16.dp))
+            }
+            items(found, key = { it.result.id }) { m -> PhotoMatchRow(m) }
+            if (!lines.isNullOrEmpty()) {
+                item {
+                    Spacer(Modifier.height(if (found.isEmpty()) 0.dp else 24.dp))
+                    Text("TEXT READ", style = MaterialTheme.typography.labelMedium, color = ScannerColors.InkSoft)
+                    Spacer(Modifier.height(4.dp))
+                }
             }
             items(lines.orEmpty()) { l ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -271,6 +299,36 @@ private fun Result(photo: Bitmap, lines: List<FoundLine>?, millis: Long?, failed
                 colors = ButtonDefaults.buttonColors(containerColor = ScannerColors.Accent, contentColor = ScannerColors.Panel),
                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
             ) { Text("Take another") }
+        }
+    }
+}
+
+/** One candidate release. Choosing it comes with the review-queue flow (Phase 12). */
+@Composable
+private fun PhotoMatchRow(m: RankedMatch) {
+    val r = m.result
+    val (artist, title) = splitSearchTitle(r.title)
+    val details = listOf(
+        r.label.firstOrNull()?.let(::stripDisambiguation).orEmpty(),
+        r.catno.orEmpty().takeUnless { it.equals("none", ignoreCase = true) }.orEmpty(),
+        r.country.orEmpty(),
+        r.yearInt().takeIf { it > 0 }?.toString().orEmpty(),
+    ).filter { it.isNotBlank() }.joinToString(" · ")
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Box(Modifier.size(64.dp).clip(MaterialTheme.shapes.extraSmall).background(ScannerColors.InkSoft.copy(alpha = 0.2f))) {
+            if (r.thumb.isNotBlank()) AsyncImage(model = r.thumb, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = ScannerColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (artist.isNotBlank()) Text(artist, style = MaterialTheme.typography.bodyMedium, color = ScannerColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (details.isNotBlank()) Text(details, style = CatalogueStyle, color = ScannerColors.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val format = r.format.distinct().joinToString(", ")
+            if (format.isNotBlank()) Text(format, style = MaterialTheme.typography.bodySmall, color = ScannerColors.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (m.reasons.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(m.reasons.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = ScannerColors.Accent)
+            }
         }
     }
 }

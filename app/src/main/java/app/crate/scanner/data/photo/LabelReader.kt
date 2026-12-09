@@ -1,6 +1,7 @@
 package app.crate.scanner.data.photo
 
 import android.graphics.Bitmap
+import app.crate.scanner.BuildConfig
 import app.crate.scanner.util.L
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.common.InputImage
@@ -39,6 +40,7 @@ class LabelReader @Inject constructor() {
         val lines = LabelText.merge(readings)
         val ms = System.currentTimeMillis() - start
         L.d("Label read: ${lines.size} lines in ${ms}ms (${image.width}x${image.height}; by angle ${readings.associate { it.rotation to it.lines.size }})")
+        if (BuildConfig.DEBUG) lines.forEach { L.d("  line ${it.rotation} ${"%.2f".format(it.confidence)} | ${it.text}") }
         LabelResult(lines, ms)
     }
 

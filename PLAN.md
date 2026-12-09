@@ -181,8 +181,34 @@ Legend: [ ] todo, [x] done, [~] in progress.
   Script logos ("Capitol") and the tiny curved rim text on CD faces come out as little or nothing; Phase 11 should lean on catalogue numbers and printed text.
 - **Accept:** text read from label and sleeve photos on the phone ✔. Real-record photos: waiting for the user's own shots.
 
-### Phase 11: Query building + match ranking
-- [ ] Pull out the cat no / label / matrix text; build searches; rank the candidates
+### Phase 11: Query building + match ranking ✔
+- [x] `LabelClues` (pure) pulls from the read lines:
+  - barcodes: 12/13-digit runs with a valid check digit (sleeve backs print them in text);
+  - catalogue numbers: "XLLP 520"-style or bare 5–14-digit runs. Times, speeds, side numbers and years are skipped. Discogs' `catno=` search ignores spaces and dashes (checked live).
+  - free-text searches from the surest lines, leaving out small print, playing notes, times and track markers.
+- [x] Discogs' `q=` needs every word to match, so one misread word empties it. Fallbacks: the fullest search, then pairs of the 3 surest lines, then the surest line. A lone short word ("MAA") is never searched.
+  - ML Kit's per-word confidence was checked as a way to spot misreads: it doesn't (misread "RAN" scored 0.83).
+- [x] `LabelMatcher` order:
+  1. a barcode in the text goes through the existing exact barcode lookup, and settles it;
+  2. otherwise catalogue numbers (≤3 searches), then text (first search with results).
+  All through the shared rate limiter; ≤ ~8 requests a photo.
+- [x] `LabelMatch.rank`: barcode +10; catalogue number +3, rising to +6 when the artist or title is also in the photo (numbers repeat across labels); artist/title words seen +2.5 each, with one-letter OCR slips allowed; label +1; found by several searches / Discogs' order only break ties.
+  - Results of fallback searches are kept only if their artist/title or catalogue number shows in the photo.
+- [x] Photo result screen: "N possible matches", most likely first, with cover, label · cat no · country · year, format, and why it matched ("Cat. no. CDP 7460012 matches · Artist and title in the photo"). The text read is listed below. Offline, signed-out and nothing-to-search cases are explained. Choosing a match comes in Phase 12.
+- [x] 15 tests built from the phone's real reads, typos included.
+- **Results on the phone (600 px Discogs images):**
+
+  | Photo | Top match |
+  |---|---|
+  | Ride Lonesome centre label | Beck – Ride Lonesome (artist and title) |
+  | Mezzanine back | Massive Attack – Mezzanine CD (barcode in the text) |
+  | Dark Side CD face | Pink Floyd – DSOTM, CDP 7460012 (cat no + names) |
+  | Dark Side spine | DSOTM (barcode 0777 7 46001 2 5) |
+  | Adele 21 spine, sideways | Adele – 21, XLLP 520 (3 pressings) |
+  | Adele 21 track list | wrong: The Cure – Lovesong. Every track line has a misread word at this size |
+  | Odelay back (artwork text) | none, correctly ("No match found") |
+
+- **Accept:** a photo's text finds and ranks the right release for labels, spines and sleeve backs ✔. Track-list-only photos need sharper (real camera) shots.
 
 ### Phase 12: Confirm flow in the review queue
 - [ ] Photo items join the review queue; the user always confirms the match
