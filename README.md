@@ -3,15 +3,16 @@
 A personal Android app for cataloguing vinyl, CDs and cassettes into your Discogs collection.
 
 - **Batch barcode scanning.** Scan record after record into a crate, then review the batch: choose the right pressing, search for records Discogs couldn't match, see what you already own, and add everything in one go.
+- **Records without a barcode.** Photograph the centre label, the spine or the back of the sleeve. The text is read on the phone (ML Kit, offline; the photo is never saved or uploaded), then the app searches Discogs by barcode, catalogue number and names, and lists the likely matches with the reason for each. You pick the right one, or add it to the crate to choose later.
 - **Your Discogs collection on the phone.** Browse it as a shelf of spines or a grid of covers. Search, sort and filter it, and open a release for its tracklist and your copy's details.
 - **Edit your collection.** Move copies between folders, set the rating, edit conditions and notes, remove copies, manage folders and your wantlist. Edits made offline wait on the phone and go out when you're back online.
 - **Safe by default.** Test mode is on until you switch it off in Settings. While it's on, new records go into a `Scanner Test` folder, and edits are limited to folders whose name starts with "Scanner Test".
 
-Discogs is the source of truth. Nothing is sent anywhere except the Discogs API.
+Discogs is the source of truth. Nothing is sent anywhere except the Discogs API; label photos stay on the phone.
 
 ## Install
 
-Download `crate-scanner-<version>.apk` from [Releases](../../releases) and open it on your phone. Android will ask you to allow installs from your browser or file manager. The app needs Android 8.0 or later.
+Download `crate-scanner-<version>.apk` from [Releases](../../releases) and open it on your phone. Android will ask you to allow installs from your browser or file manager. The app needs Android 8.0 or later on an ARM phone (nearly all are; emulators and x86 Chromebooks are left out to keep the download small).
 
 ## Connect your Discogs account
 

@@ -37,8 +37,8 @@ android {
         applicationId = "app.crate.scanner"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "USER_AGENT", "\"CrateScanner/0.1 (personal Android collection app)\"")
         buildConfigField("String", "DEV_TOKEN", "\"\"")
@@ -62,6 +62,8 @@ android {
             isShrinkResources = true
             signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Phones only: ML Kit's x86 libraries (emulators, some Chromebooks) would double the APK.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
         // Release-optimised build that installs over the debug app (same ID and debug key, data kept),
         // for judging smoothness: debug builds of Compose run far slower than what users get.
