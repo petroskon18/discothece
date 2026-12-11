@@ -18,6 +18,8 @@ A personal Android app for cataloguing vinyl, CDs and cassettes into your Discog
 
 Discogs is the source of truth. Nothing is sent anywhere except the Discogs API; label photos stay on the phone.
 
+**On a Mac too.** [Discothēcē for Mac](https://github.com/petroskon18/discothece-mac) is the sister app: it records your vinyl side by side from the same Discogs collection and turns each record into a lossless album and an iPod audiobook with a chapter per song. Catalogue on the phone, digitize on the Mac.
+
 ## Install
 
 Download `discothece-<version>.apk` (`crate-scanner-<version>.apk` up to 0.2.0) from [Releases](../../releases) and open it on your phone. Android will ask you to allow installs from your browser or file manager. The app needs Android 8.0 or later on an ARM phone (nearly all are; emulators and x86 Chromebooks are left out to keep the download small).
